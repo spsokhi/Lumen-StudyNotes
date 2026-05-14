@@ -1,0 +1,3932 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Smart Study Notes Generator — turn long notes into summaries, flashcards, quizzes, and mind maps." />
+  <meta name="theme-color" content="#0f1117" />
+  <title>Lumen · Smart Study Notes</title>
+
+  <!-- Fonts: Fraunces (display serif) + Geist Mono + Manrope (body) -->
+  <!-- Fonts: using elegant system fallbacks (works offline, on file://, anywhere) -->
+
+
+  <!-- PDF.js for PDF text extraction - deferred, non-blocking -->
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+
+  <style>
+/* =========================================================
+   LUMEN · Smart Study Notes — Stylesheet
+   Editorial-meets-productivity aesthetic.
+   ========================================================= */
+
+/* ---------- Tokens ---------- */
+:root {
+  --font-display: ui-serif, Georgia, "Times New Roman", Cambria, serif;
+  --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, "Courier New", monospace;
+
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+
+  --t-fast: 160ms cubic-bezier(.2,.7,.3,1);
+  --t-med: 280ms cubic-bezier(.2,.7,.3,1);
+  --t-slow: 520ms cubic-bezier(.2,.7,.3,1);
+
+  --shadow-sm: 0 1px 2px rgba(15,17,23,.06), 0 1px 1px rgba(15,17,23,.04);
+  --shadow-md: 0 8px 24px -8px rgba(15,17,23,.18), 0 2px 6px rgba(15,17,23,.06);
+  --shadow-lg: 0 24px 60px -20px rgba(15,17,23,.35), 0 8px 20px -10px rgba(15,17,23,.18);
+}
+
+/* Light theme (default fallback) */
+[data-theme="light"] {
+  --bg: #f5f1ea;
+  --bg-elev: #ffffff;
+  --bg-soft: #efeae1;
+  --bg-glass: rgba(255,255,255,.6);
+  --ink: #1b1a17;
+  --ink-soft: #3a3833;
+  --ink-mute: #6b675f;
+  --ink-dim: #95918a;
+  --line: rgba(27,26,23,.08);
+  --line-strong: rgba(27,26,23,.18);
+  --accent: #c2410c;        /* burnt orange */
+  --accent-2: #1d4ed8;      /* deep indigo */
+  --accent-soft: rgba(194,65,12,.1);
+  --good: #15803d;
+  --bad: #b91c1c;
+  --warn: #b45309;
+  --grad: linear-gradient(135deg, #c2410c 0%, #7c2d12 100%);
+  --noise-op: .04;
+}
+
+/* Dark theme */
+[data-theme="dark"] {
+  --bg: #0e1014;
+  --bg-elev: #161922;
+  --bg-soft: #1b1f2a;
+  --bg-glass: rgba(22,25,34,.65);
+  --ink: #f2efe8;
+  --ink-soft: #d6d2c8;
+  --ink-mute: #9a958a;
+  --ink-dim: #6a665d;
+  --line: rgba(242,239,232,.08);
+  --line-strong: rgba(242,239,232,.16);
+  --accent: #f59e0b;        /* warm amber */
+  --accent-2: #8b9eff;
+  --accent-soft: rgba(245,158,11,.14);
+  --good: #4ade80;
+  --bad: #f87171;
+  --warn: #fbbf24;
+  --grad: linear-gradient(135deg, #f59e0b 0%, #b45309 60%, #7c2d12 100%);
+  --noise-op: .03;
+}
+
+/* ---------- Reset ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+
+/* CRITICAL: Ensure the HTML 'hidden' attribute always wins over class-based display rules */
+[hidden] { display: none !important; }
+button { font: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+input, textarea { font: inherit; color: inherit; }
+kbd { font-family: var(--font-mono); font-size: .72em; padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--bg-soft); }
+
+body {
+  font-family: var(--font-body);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+  transition: background var(--t-med), color var(--t-med);
+}
+
+/* Subtle noise texture for warmth */
+body::before {
+  content: "";
+  position: fixed; inset: 0;
+  pointer-events: none;
+  z-index: 1000;
+  opacity: var(--noise-op);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .8 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  mix-blend-mode: overlay;
+}
+
+/* Ambient gradient orbs (dark mode atmosphere) */
+[data-theme="dark"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(60vmax 60vmax at 85% -10%, rgba(245,158,11,.08), transparent 60%),
+    radial-gradient(50vmax 50vmax at -10% 110%, rgba(139,158,255,.06), transparent 60%);
+}
+
+/* ---------- App shell ---------- */
+.app {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr) 320px;
+  min-height: 100vh;
+  gap: 0;
+}
+
+/* =====================================================
+   SIDEBAR
+   ===================================================== */
+.sidebar {
+  border-right: 1px solid var(--line);
+  padding: 26px 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  background: linear-gradient(180deg, var(--bg) 0%, var(--bg) 100%);
+  backdrop-filter: blur(8px);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 6px;
+}
+.brand-mark {
+  width: 36px; height: 36px;
+  display: grid; place-items: center;
+  border-radius: 10px;
+  background: var(--grad);
+  color: #fff;
+  box-shadow: var(--shadow-md);
+}
+.brand-mark svg { width: 20px; height: 20px; }
+.brand-text h1 {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  margin: 0;
+  letter-spacing: -.02em;
+  font-variation-settings: "opsz" 80;
+}
+.brand-text span {
+  font-size: 11px;
+  color: var(--ink-mute);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.nav { display: flex; flex-direction: column; gap: 2px; }
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  transition: background var(--t-fast), color var(--t-fast), transform var(--t-fast);
+  position: relative;
+}
+.nav-item:hover { background: var(--bg-soft); color: var(--ink); }
+.nav-item.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.nav-item.active::before {
+  content: "";
+  position: absolute;
+  left: -18px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 22px;
+  background: var(--accent);
+  border-radius: 2px;
+}
+.nav-ic {
+  width: 18px; text-align: center;
+  font-size: 14px;
+  opacity: .85;
+}
+
+.sidebar-foot {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.theme-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-soft);
+  font-size: 13px;
+  color: var(--ink-soft);
+  font-weight: 500;
+  transition: background var(--t-fast);
+}
+.theme-toggle:hover { background: var(--bg-elev); }
+.t-icon { font-size: 14px; }
+[data-theme="dark"] .t-icon.sun { display: none; }
+[data-theme="light"] .t-icon.moon { display: none; }
+.t-label { margin-left: auto; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-mute); }
+
+.streak {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-elev);
+}
+.streak-num {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 600;
+  color: var(--accent);
+  font-variation-settings: "opsz" 80;
+  line-height: 1;
+}
+.streak-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--ink-mute);
+}
+
+/* =====================================================
+   MAIN
+   ===================================================== */
+.main {
+  padding: 22px 36px 60px;
+  min-width: 0;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 32px;
+}
+.hamburger {
+  display: none;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 8px;
+}
+.hamburger span {
+  width: 20px; height: 2px;
+  background: var(--ink);
+  border-radius: 2px;
+  transition: transform var(--t-fast);
+}
+.crumbs {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 13px;
+}
+.crumb-dim { color: var(--ink-mute); }
+.crumb-sep { color: var(--ink-dim); }
+.crumb { font-weight: 600; color: var(--ink); }
+.topbar-actions { margin-left: auto; }
+.ghost-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  color: var(--ink-soft);
+  background: var(--bg-elev);
+  transition: all var(--t-fast);
+}
+.ghost-btn:hover { border-color: var(--line-strong); transform: translateY(-1px); }
+
+/* ----- Hero ----- */
+.hero { margin-bottom: 40px; }
+.hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  color: var(--ink-mute);
+  margin-bottom: 18px;
+  background: var(--bg-elev);
+}
+.hero-eyebrow .dot {
+  width: 6px; height: 6px;
+  background: var(--accent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+.hero-title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(34px, 4.4vw, 56px);
+  line-height: 1.05;
+  letter-spacing: -.025em;
+  margin: 0 0 14px;
+  font-variation-settings: "opsz" 144;
+  max-width: 18ch;
+}
+.hero-title em {
+  font-style: italic;
+  font-weight: 500;
+  color: var(--accent);
+  font-variation-settings: "opsz" 144, "SOFT" 100;
+}
+.hero-sub {
+  font-size: 16px;
+  color: var(--ink-mute);
+  max-width: 60ch;
+  margin: 0 0 30px;
+  line-height: 1.6;
+}
+
+/* ----- Composer ----- */
+.composer {
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-md);
+  transition: border-color var(--t-fast);
+}
+.composer:focus-within { border-color: var(--line-strong); }
+
+.composer-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 10px 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.comp-tab {
+  padding: 10px 16px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-mute);
+  border-radius: 8px 8px 0 0;
+  position: relative;
+  transition: color var(--t-fast);
+}
+.comp-tab:hover { color: var(--ink); }
+.comp-tab.active { color: var(--ink); }
+.comp-tab.active::after {
+  content: "";
+  position: absolute;
+  left: 12px; right: 12px;
+  bottom: -1px;
+  height: 2px;
+  background: var(--accent);
+  border-radius: 2px 2px 0 0;
+}
+
+.comp-pane { display: none; }
+.comp-pane.active { display: block; }
+
+#notesInput {
+  width: 100%;
+  min-height: 200px;
+  max-height: 50vh;
+  border: none;
+  padding: 22px 24px;
+  background: transparent;
+  resize: vertical;
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--ink);
+  outline: none;
+}
+#notesInput::placeholder { color: var(--ink-dim); }
+
+.dropzone {
+  margin: 20px;
+  border: 2px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+  padding: 50px 24px;
+  text-align: center;
+  transition: all var(--t-fast);
+  cursor: pointer;
+}
+.dropzone.drag {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  transform: scale(1.005);
+}
+.dz-icon { color: var(--ink-mute); display: inline-block; }
+.dz-icon svg { width: 40px; height: 40px; }
+.dz-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 500;
+  margin-top: 12px;
+}
+.dz-sub { color: var(--ink-mute); font-size: 13px; margin-top: 4px; }
+.dz-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.dz-progress { margin-top: 18px; }
+.dz-bar {
+  height: 4px;
+  background: var(--bg-soft);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.dz-bar-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--grad);
+  transition: width var(--t-med);
+}
+.dz-status { font-size: 12px; color: var(--ink-mute); margin-top: 8px; }
+
+.composer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+  border-top: 1px solid var(--line);
+  background: var(--bg-soft);
+  flex-wrap: wrap;
+}
+.meta-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  font-size: 11px;
+  font-family: var(--font-mono);
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-elev);
+  color: var(--ink-mute);
+  border: 1px solid var(--line);
+}
+.composer-buttons { display: flex; gap: 8px; }
+
+.btn-primary, .btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  font-weight: 600;
+  transition: transform var(--t-fast), box-shadow var(--t-fast), background var(--t-fast);
+}
+.btn-primary {
+  background: var(--grad);
+  color: #fff;
+  box-shadow: 0 6px 14px -4px var(--accent-soft);
+}
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 10px 22px -6px rgba(245,158,11,.4); }
+.btn-primary:active { transform: translateY(0); }
+.btn-primary.small { padding: 8px 14px; font-size: 12px; }
+.btn-primary.block { width: 100%; justify-content: center; }
+.btn-ghost {
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+}
+.btn-ghost:hover { border-color: var(--line-strong); color: var(--ink); }
+.btn-ghost.small { padding: 7px 12px; font-size: 12px; }
+.chip-btn {
+  padding: 6px 12px;
+  font-size: 12px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-soft);
+  color: var(--ink-soft);
+  border: 1px solid var(--line);
+  transition: all var(--t-fast);
+}
+.chip-btn:hover { background: var(--bg-elev); border-color: var(--line-strong); }
+.chip-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* =====================================================
+   OUTPUT TABS
+   ===================================================== */
+.output { margin-top: 12px; }
+
+.output-tabs {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.output-tabs::-webkit-scrollbar { display: none; }
+.out-tab {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 12px 18px;
+  font-size: 14px;
+  color: var(--ink-mute);
+  position: relative;
+  transition: color var(--t-fast);
+  white-space: nowrap;
+}
+.out-tab-num {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-dim);
+  letter-spacing: .04em;
+}
+.out-tab:hover { color: var(--ink); }
+.out-tab.active { color: var(--ink); }
+.out-tab.active .out-tab-num { color: var(--accent); }
+.out-tab.active::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: -1px;
+  height: 2px;
+  background: var(--ink);
+  border-radius: 2px 2px 0 0;
+  animation: slideIn var(--t-med);
+}
+@keyframes slideIn { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+.out-pane { display: none; animation: fadeIn var(--t-slow); }
+.out-pane.active { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+/* Empty states */
+.empty-state {
+  padding: 80px 20px;
+  text-align: center;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elev);
+}
+.empty-art {
+  font-family: var(--font-display);
+  font-size: 64px;
+  color: var(--accent);
+  opacity: .5;
+  line-height: 1;
+}
+.empty-state h3 {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 22px;
+  margin: 16px 0 6px;
+}
+.empty-state p { color: var(--ink-mute); margin: 0; font-size: 14px; }
+
+/* ----- Summary ----- */
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 18px;
+}
+.card {
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 22px 24px;
+  transition: transform var(--t-fast), border-color var(--t-fast);
+  position: relative;
+  overflow: hidden;
+}
+.card:hover { border-color: var(--line-strong); }
+.card-primary { grid-column: 1 / -1; }
+.card-primary::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 3px; height: 100%;
+  background: var(--grad);
+}
+.card-head { margin-bottom: 14px; }
+.card-kicker {
+  font-size: 10px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--ink-mute);
+  font-weight: 600;
+}
+.card-title {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 22px;
+  margin: 4px 0 0;
+  letter-spacing: -.015em;
+  font-variation-settings: "opsz" 100;
+}
+.card-body { font-size: 15px; line-height: 1.7; color: var(--ink-soft); }
+.takeaways { list-style: none; padding: 0; margin: 0; }
+.takeaways li {
+  padding: 12px 0 12px 28px;
+  position: relative;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+.takeaways li:last-child { border-bottom: none; }
+.takeaways li::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 18px;
+  width: 18px; height: 1px;
+  background: var(--accent);
+}
+.defs { display: flex; flex-direction: column; gap: 14px; }
+.def {
+  padding: 14px 16px;
+  background: var(--bg-soft);
+  border-radius: var(--radius-md);
+  border-left: 3px solid var(--accent);
+}
+.def-term {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+.def-body { font-size: 13px; color: var(--ink-mute); }
+.highlights { display: flex; flex-direction: column; gap: 10px; }
+.highlight {
+  padding: 10px 14px;
+  background: var(--accent-soft);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  color: var(--ink-soft);
+  line-height: 1.55;
+  font-style: italic;
+  border-left: 2px solid var(--accent);
+}
+
+/* ----- Flashcards ----- */
+.flash-wrap {
+  max-width: 620px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.flash-stage {
+  perspective: 1600px;
+  padding: 10px;
+}
+.flash-card {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 5/3;
+  transform-style: preserve-3d;
+  transition: transform 600ms cubic-bezier(.2,.7,.3,1);
+  cursor: pointer;
+}
+.flash-card.flipped { transform: rotateY(180deg); }
+.flash-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  border-radius: var(--radius-lg);
+  padding: 32px 36px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-lg);
+}
+.flash-face.front {
+  background: linear-gradient(160deg, var(--bg-elev) 0%, var(--bg-soft) 100%);
+}
+.flash-face.back {
+  transform: rotateY(180deg);
+  background: linear-gradient(160deg, var(--bg-soft) 0%, var(--bg-elev) 100%);
+  border-left: 3px solid var(--accent);
+}
+.flash-side {
+  font-size: 10px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--ink-mute);
+  font-weight: 600;
+}
+.flash-q, .flash-a {
+  font-family: var(--font-display);
+  font-size: clamp(18px, 2.4vw, 26px);
+  line-height: 1.4;
+  font-weight: 400;
+  font-variation-settings: "opsz" 80;
+  letter-spacing: -.01em;
+}
+.flash-hint { font-size: 11px; color: var(--ink-dim); text-align: right; }
+.flash-controls {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px;
+}
+.flash-meta { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.flash-meta span { font-family: var(--font-mono); font-size: 12px; color: var(--ink-mute); }
+.flash-tools { display: flex; align-items: center; gap: 14px; }
+.flash-progress {
+  flex: 1;
+  height: 4px;
+  background: var(--bg-soft);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.flash-progress-fill {
+  height: 100%; width: 0%;
+  background: var(--grad);
+  transition: width var(--t-med);
+}
+.flash-card.marked .flash-face { border-color: var(--warn); }
+
+/* ----- Quiz ----- */
+.quiz-wrap {
+  max-width: 720px;
+  margin: 0 auto;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 28px 32px;
+}
+.quiz-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.quiz-progress { flex: 1; }
+.quiz-bar {
+  height: 4px;
+  background: var(--bg-soft);
+  border-radius: 2px;
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+.quiz-bar-fill {
+  height: 100%; width: 0%;
+  background: var(--grad);
+  transition: width var(--t-med);
+}
+.quiz-progress span { font-size: 11px; color: var(--ink-mute); font-family: var(--font-mono); }
+.quiz-timer {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--ink);
+  padding: 4px 12px;
+  background: var(--bg-soft);
+  border-radius: var(--radius-pill);
+}
+.quiz-question {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.4;
+  margin-bottom: 22px;
+  letter-spacing: -.01em;
+  font-variation-settings: "opsz" 100;
+}
+.quiz-options { display: flex; flex-direction: column; gap: 10px; }
+.quiz-option {
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  text-align: left;
+  font-size: 14px;
+  color: var(--ink-soft);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transition: all var(--t-fast);
+  background: var(--bg);
+}
+.quiz-option:hover { border-color: var(--line-strong); transform: translateX(2px); }
+.quiz-option .qopt-letter {
+  width: 26px; height: 26px;
+  border-radius: 50%;
+  background: var(--bg-soft);
+  display: grid; place-items: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+.quiz-option.correct { border-color: var(--good); background: rgba(74,222,128,.08); color: var(--ink); }
+.quiz-option.correct .qopt-letter { background: var(--good); color: #fff; }
+.quiz-option.wrong { border-color: var(--bad); background: rgba(248,113,113,.08); }
+.quiz-option.wrong .qopt-letter { background: var(--bad); color: #fff; }
+.quiz-option:disabled { cursor: default; }
+.quiz-feedback {
+  margin-top: 16px;
+  padding: 14px 18px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  background: var(--bg-soft);
+  border-left: 3px solid var(--accent);
+}
+.quiz-next {
+  margin-top: 20px;
+  display: flex;
+  justify-content: flex-end;
+}
+.quiz-result { text-align: center; padding: 20px; }
+.quiz-result h3 {
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 500;
+  margin: 0 0 8px;
+}
+.quiz-score-ring {
+  width: 140px; height: 140px;
+  margin: 16px auto 8px;
+  position: relative;
+}
+.quiz-score-ring svg { transform: rotate(-90deg); }
+.quiz-score-ring .qr-track { fill: none; stroke: var(--bg-soft); stroke-width: 8; }
+.quiz-score-ring .qr-fill { fill: none; stroke: url(#qgrad); stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 800ms cubic-bezier(.2,.7,.3,1); }
+.quiz-score-num {
+  position: absolute; inset: 0;
+  display: grid; place-items: center;
+  font-family: var(--font-display);
+  font-size: 38px;
+  font-weight: 500;
+}
+.quiz-msg { color: var(--ink-mute); margin-bottom: 18px; }
+
+/* ----- Mind map ----- */
+.map-wrap { display: flex; flex-direction: column; gap: 14px; }
+.map-toolbar {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 14px;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  flex-wrap: wrap;
+}
+.map-hint { font-size: 11px; color: var(--ink-mute); margin-left: auto; }
+.map-canvas-wrap {
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  height: min(70vh, 600px);
+  overflow: hidden;
+  position: relative;
+  background-image:
+    radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.map-canvas { width: 100%; height: 100%; cursor: grab; display: block; }
+.map-canvas:active { cursor: grabbing; }
+.mm-node-rect {
+  fill: var(--bg-elev);
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+  transition: all var(--t-fast);
+  cursor: pointer;
+}
+.mm-node-rect.root { fill: var(--accent); stroke: var(--accent); }
+.mm-node-rect.l1 { stroke: var(--accent); stroke-width: 2; }
+.mm-node:hover .mm-node-rect { transform: scale(1.04); transform-origin: center; filter: brightness(1.1); }
+.mm-node-text { font-family: var(--font-body); font-size: 13px; font-weight: 500; fill: var(--ink); pointer-events: none; }
+.mm-node-text.root { fill: #fff; font-family: var(--font-display); font-size: 15px; font-weight: 600; }
+.mm-link { fill: none; stroke: var(--line-strong); stroke-width: 1.5; transition: stroke var(--t-fast); }
+.mm-node.collapsed .mm-node-rect { stroke-dasharray: 4 3; }
+
+/* =====================================================
+   RIGHT PANEL
+   ===================================================== */
+.rightpanel {
+  border-left: 1px solid var(--line);
+  padding: 26px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  background: var(--bg);
+  scrollbar-width: thin;
+}
+.rightpanel::-webkit-scrollbar { width: 6px; }
+.rightpanel::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 3px; }
+
+.rp-section {
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 18px 18px;
+}
+.rp-head { margin-bottom: 14px; }
+.rp-kicker {
+  font-size: 10px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--ink-mute);
+  font-weight: 600;
+}
+.rp-head h3 {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 18px;
+  margin: 2px 0 0;
+  letter-spacing: -.01em;
+}
+
+/* Pomodoro */
+.pomodoro { text-align: center; }
+.pomo-ring-wrap {
+  position: relative;
+  width: 180px; height: 180px;
+  margin: 6px auto 14px;
+}
+.pomo-ring { width: 100%; height: 100%; transform: rotate(-90deg); }
+.pomo-track { fill: none; stroke: var(--bg-soft); stroke-width: 6; }
+.pomo-fill {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-dasharray: 326.7;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 1s linear, stroke var(--t-fast);
+  filter: drop-shadow(0 0 6px var(--accent-soft));
+}
+.pomo-fill.break { stroke: var(--accent-2); }
+.pomo-center {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px;
+}
+.pomo-time {
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 500;
+  letter-spacing: -.02em;
+  font-variation-settings: "opsz" 100;
+}
+.pomo-mode {
+  font-size: 10px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--ink-mute);
+}
+.pomo-controls {
+  display: flex; justify-content: center; gap: 8px; margin-bottom: 14px;
+}
+.pomo-presets {
+  display: flex; justify-content: center; gap: 6px; margin-bottom: 16px;
+}
+.pomo-stats {
+  display: flex; justify-content: space-around;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.pomo-stats > div { display: flex; flex-direction: column; align-items: center; }
+.pomo-stats strong {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 500;
+  color: var(--accent);
+}
+.pomo-stats span {
+  font-size: 10px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--ink-mute);
+}
+
+/* Stats */
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+.stat { display: flex; flex-direction: column; gap: 2px; }
+.stat-label {
+  font-size: 10px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--ink-mute);
+}
+.stat-val {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -.01em;
+}
+
+/* Topics */
+.topics { display: flex; flex-wrap: wrap; gap: 6px; }
+.topic {
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-soft);
+  font-size: 12px;
+  color: var(--ink-soft);
+  border: 1px solid var(--line);
+  transition: all var(--t-fast);
+}
+.topic:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.topic-empty { font-size: 12px; color: var(--ink-mute); font-style: italic; }
+
+/* Actions */
+.rp-actions { display: flex; flex-direction: column; gap: 10px; }
+.export-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.export-row .btn-ghost { padding: 8px; font-size: 11px; justify-content: center; }
+
+/* =====================================================
+   MODAL & PALETTE
+   ===================================================== */
+.modal {
+  position: fixed; inset: 0;
+  z-index: 100;
+  display: grid; place-items: center;
+  padding: 20px;
+}
+.modal-backdrop {
+  position: absolute; inset: 0;
+  background: rgba(0,0,0,.5);
+  backdrop-filter: blur(6px);
+  animation: fadeIn var(--t-med);
+}
+.modal-panel {
+  position: relative;
+  width: min(560px, 100%);
+  max-height: 80vh;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: popIn var(--t-med);
+}
+@keyframes popIn {
+  from { opacity: 0; transform: scale(.96) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.modal-head {
+  padding: 18px 22px;
+  display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+.modal-head h3 {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 20px;
+  margin: 0;
+}
+.icon-btn {
+  width: 32px; height: 32px;
+  border-radius: 8px;
+  display: grid; place-items: center;
+  font-size: 20px;
+  color: var(--ink-mute);
+  transition: all var(--t-fast);
+}
+.icon-btn:hover { background: var(--bg-soft); color: var(--ink); }
+.modal-body { padding: 18px 22px; overflow-y: auto; }
+.saved-list { display: flex; flex-direction: column; gap: 8px; }
+.saved-item {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transition: border-color var(--t-fast);
+}
+.saved-item:hover { border-color: var(--line-strong); }
+.saved-item-text { flex: 1; min-width: 0; }
+.saved-item-title {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.saved-item-meta {
+  font-size: 11px;
+  color: var(--ink-mute);
+  font-family: var(--font-mono);
+}
+.saved-item-actions { display: flex; gap: 6px; }
+
+.palette {
+  position: fixed; inset: 0;
+  z-index: 110;
+  display: grid; place-items: start center;
+  padding-top: 12vh;
+}
+.palette-backdrop {
+  position: absolute; inset: 0;
+  background: rgba(0,0,0,.45);
+  backdrop-filter: blur(6px);
+}
+.palette-panel {
+  position: relative;
+  width: min(540px, 92%);
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  animation: popIn var(--t-med);
+}
+.palette-panel input {
+  width: 100%;
+  padding: 18px 22px;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 15px;
+  border-bottom: 1px solid var(--line);
+}
+.palette-results { max-height: 50vh; overflow-y: auto; padding: 6px; }
+.palette-item {
+  padding: 10px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.palette-item:hover, .palette-item.sel { background: var(--bg-soft); }
+.palette-empty { padding: 30px; text-align: center; color: var(--ink-mute); font-size: 13px; }
+
+/* =====================================================
+   TOASTS & LOADER
+   ===================================================== */
+.toasts {
+  position: fixed;
+  bottom: 24px; right: 24px;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.toast {
+  padding: 12px 18px;
+  background: var(--bg-elev);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-lg);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  animation: toastIn var(--t-med);
+  max-width: 340px;
+}
+.toast.good { border-color: var(--good); }
+.toast.bad { border-color: var(--bad); }
+.toast .toast-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.toast.good .toast-dot { background: var(--good); }
+.toast.bad .toast-dot { background: var(--bad); }
+@keyframes toastIn {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.loader {
+  position: fixed; inset: 0;
+  z-index: 130;
+  display: grid; place-items: center;
+  background: rgba(14,16,20,.6);
+  backdrop-filter: blur(8px);
+  animation: fadeIn var(--t-fast);
+}
+.loader-inner {
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 30px 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  box-shadow: var(--shadow-lg);
+}
+.loader-spinner {
+  width: 40px; height: 40px;
+  border: 3px solid var(--bg-soft);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 800ms linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loader-text {
+  font-family: var(--font-display);
+  font-size: 15px;
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+/* =====================================================
+   RESPONSIVE
+   ===================================================== */
+@media (max-width: 1180px) {
+  .app { grid-template-columns: 220px minmax(0, 1fr); }
+  .rightpanel {
+    position: fixed;
+    right: 0; top: 0;
+    width: 320px;
+    transform: translateX(100%);
+    transition: transform var(--t-med);
+    z-index: 50;
+    border-left: 1px solid var(--line-strong);
+    box-shadow: var(--shadow-lg);
+  }
+  .rightpanel.open { transform: translateX(0); }
+}
+@media (max-width: 820px) {
+  .app { grid-template-columns: 1fr; }
+  .sidebar {
+    position: fixed;
+    top: 0; left: 0;
+    height: 100vh;
+    width: 260px;
+    z-index: 60;
+    transform: translateX(-100%);
+    transition: transform var(--t-med);
+    box-shadow: var(--shadow-lg);
+  }
+  .sidebar.open { transform: translateX(0); }
+  .hamburger { display: flex; }
+  .main { padding: 18px 18px 60px; }
+  .hero-title { font-size: 36px; }
+  .composer-actions { flex-direction: column; align-items: stretch; }
+  .composer-buttons { justify-content: flex-end; }
+  .summary-grid { grid-template-columns: 1fr; }
+  .export-row { grid-template-columns: 1fr 1fr; }
+}
+
+/* Skeleton loaders */
+.skeleton {
+  background: linear-gradient(90deg, var(--bg-soft) 0%, var(--bg-elev) 50%, var(--bg-soft) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite;
+  border-radius: 6px;
+}
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Highlighted terms (typing animation) */
+.typewriter::after {
+  content: "▍";
+  animation: blink 1s steps(1) infinite;
+  color: var(--accent);
+}
+@keyframes blink { 50% { opacity: 0; } }
+
+mark.lumen-highlight {
+  background: var(--accent-soft);
+  color: var(--accent);
+  padding: 0 2px;
+  border-radius: 3px;
+}
+
+/* Focus rings */
+button:focus-visible, textarea:focus-visible, input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+</style>
+</head>
+<body data-theme="dark">
+
+  <!-- ============ APP SHELL ============ -->
+  <div class="app">
+
+    <!-- ============ SIDEBAR ============ -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M6 6L26 6L26 18C26 23.5 21.5 28 16 28C10.5 28 6 23.5 6 18L6 6Z" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+            <path d="M11 12H21M11 17H17" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>Lumen</h1>
+          <span>Study, illuminated</span>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Primary">
+        <button class="nav-item active" data-view="dashboard">
+          <span class="nav-ic">◐</span> Dashboard
+        </button>
+        <button class="nav-item" data-view="notes">
+          <span class="nav-ic">≡</span> Notes
+        </button>
+        <button class="nav-item" data-view="flashcards">
+          <span class="nav-ic">◇</span> Flashcards
+        </button>
+        <button class="nav-item" data-view="quiz">
+          <span class="nav-ic">?</span> Quiz
+        </button>
+        <button class="nav-item" data-view="mindmap">
+          <span class="nav-ic">✦</span> Mind Map
+        </button>
+        <button class="nav-item" data-view="pomodoro">
+          <span class="nav-ic">⏱</span> Pomodoro
+        </button>
+        <button class="nav-item" data-view="saved">
+          <span class="nav-ic">⎙</span> Saved Files
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme">
+          <span class="t-icon sun">☀</span>
+          <span class="t-icon moon">☾</span>
+          <span class="t-label">Theme</span>
+        </button>
+        <div class="streak">
+          <div class="streak-num" id="streakNum">0</div>
+          <div class="streak-label">day streak</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ============ MAIN ============ -->
+    <main class="main">
+
+      <!-- Top bar / mobile -->
+      <header class="topbar">
+        <button class="hamburger" id="hamburger" aria-label="Toggle menu">
+          <span></span><span></span><span></span>
+        </button>
+        <div class="crumbs">
+          <span class="crumb-dim">Workspace</span>
+          <span class="crumb-sep">/</span>
+          <span class="crumb" id="currentCrumb">Dashboard</span>
+        </div>
+        <div class="topbar-actions">
+          <button class="ghost-btn" id="searchBtn" title="Search (Ctrl/Cmd + K)">
+            <span>⌕</span><kbd>⌘K</kbd>
+          </button>
+        </div>
+      </header>
+
+      <!-- Hero / input section -->
+      <section class="hero">
+        <div class="hero-eyebrow">
+          <span class="dot"></span> A learning companion, not another notebook
+        </div>
+        <h2 class="hero-title">
+          Turn dense reading into <em>understanding</em>.
+        </h2>
+        <p class="hero-sub">
+          Paste your notes or drop a PDF. Lumen extracts summaries, builds flashcards,
+          writes quizzes, and maps the ideas — all in seconds, all in your browser.
+        </p>
+
+        <div class="composer">
+          <div class="composer-tabs">
+            <button class="comp-tab active" data-comp="paste">Paste text</button>
+            <button class="comp-tab" data-comp="upload">Upload PDF</button>
+          </div>
+
+          <div class="comp-pane active" data-pane="paste">
+            <textarea
+              id="notesInput"
+              placeholder="Paste a chapter, lecture transcript, article, or your scrappy notes here. The longer, the better — Lumen handles dense material."
+              spellcheck="false"
+            ></textarea>
+          </div>
+
+          <div class="comp-pane" data-pane="upload">
+            <div class="dropzone" id="dropzone">
+              <div class="dz-icon">
+                <svg viewBox="0 0 48 48" fill="none">
+                  <path d="M24 32V14M24 14L17 21M24 14L31 21" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M8 30V36C8 38.2 9.8 40 12 40H36C38.2 40 40 38.2 40 36V30" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <div class="dz-title">Drop a PDF here</div>
+              <div class="dz-sub">or <label for="pdfInput" class="dz-link">browse your files</label></div>
+              <input type="file" id="pdfInput" accept="application/pdf" hidden />
+              <div class="dz-progress" id="dzProgress" hidden>
+                <div class="dz-bar"><div class="dz-bar-fill" id="dzBarFill"></div></div>
+                <div class="dz-status" id="dzStatus">Reading PDF…</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="composer-actions">
+            <div class="meta-chips">
+              <span class="chip" id="chipWords">0 words</span>
+              <span class="chip" id="chipRead">0 min read</span>
+              <span class="chip" id="chipChars">0 chars</span>
+            </div>
+            <div class="composer-buttons">
+              <button class="btn-ghost" id="clearBtn">Clear</button>
+              <button class="btn-ghost" id="sampleBtn">Try a sample</button>
+              <button class="btn-primary" id="generateBtn">
+                <span>Generate</span>
+                <svg viewBox="0 0 24 24" fill="none" width="16" height="16"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Output tabs -->
+      <section class="output" id="output">
+        <div class="output-tabs" role="tablist">
+          <button class="out-tab active" data-tab="summary" role="tab">
+            <span class="out-tab-num">01</span>
+            <span class="out-tab-label">Summary</span>
+          </button>
+          <button class="out-tab" data-tab="flashcards" role="tab">
+            <span class="out-tab-num">02</span>
+            <span class="out-tab-label">Flashcards</span>
+          </button>
+          <button class="out-tab" data-tab="quiz" role="tab">
+            <span class="out-tab-num">03</span>
+            <span class="out-tab-label">Quiz</span>
+          </button>
+          <button class="out-tab" data-tab="mindmap" role="tab">
+            <span class="out-tab-num">04</span>
+            <span class="out-tab-label">Mind Map</span>
+          </button>
+        </div>
+
+        <!-- SUMMARY PANE -->
+        <div class="out-pane active" data-pane="summary">
+          <div class="empty-state" id="summaryEmpty">
+            <div class="empty-art">✶</div>
+            <h3>Your summary will appear here</h3>
+            <p>Add some notes above and press Generate.</p>
+          </div>
+          <div class="summary-content" id="summaryContent" hidden>
+            <div class="summary-grid">
+              <article class="card card-primary">
+                <header class="card-head">
+                  <span class="card-kicker">Overview</span>
+                  <h3 class="card-title">In a nutshell</h3>
+                </header>
+                <div class="card-body" id="summaryNutshell"></div>
+              </article>
+
+              <article class="card">
+                <header class="card-head">
+                  <span class="card-kicker">Key takeaways</span>
+                  <h3 class="card-title">What to remember</h3>
+                </header>
+                <ul class="takeaways" id="summaryTakeaways"></ul>
+              </article>
+
+              <article class="card">
+                <header class="card-head">
+                  <span class="card-kicker">Definitions</span>
+                  <h3 class="card-title">Terms & ideas</h3>
+                </header>
+                <div class="defs" id="summaryDefs"></div>
+              </article>
+
+              <article class="card">
+                <header class="card-head">
+                  <span class="card-kicker">Highlights</span>
+                  <h3 class="card-title">Important lines</h3>
+                </header>
+                <div class="highlights" id="summaryHighlights"></div>
+              </article>
+            </div>
+          </div>
+        </div>
+
+        <!-- FLASHCARDS PANE -->
+        <div class="out-pane" data-pane="flashcards">
+          <div class="empty-state" id="flashEmpty">
+            <div class="empty-art">◇</div>
+            <h3>Flashcards land here</h3>
+            <p>Generate first — Lumen turns key facts into Q&A cards.</p>
+          </div>
+          <div class="flash-wrap" id="flashWrap" hidden>
+            <div class="flash-stage">
+              <div class="flash-card" id="flashCard">
+                <div class="flash-face front">
+                  <div class="flash-side">Question</div>
+                  <div class="flash-q" id="flashQ"></div>
+                  <div class="flash-hint">Click to flip ↺</div>
+                </div>
+                <div class="flash-face back">
+                  <div class="flash-side">Answer</div>
+                  <div class="flash-a" id="flashA"></div>
+                </div>
+              </div>
+            </div>
+            <div class="flash-controls">
+              <button class="btn-ghost" id="flashPrev">← Prev</button>
+              <div class="flash-meta">
+                <span id="flashIndex">1 / 1</span>
+                <button class="chip-btn" id="flashMark">Mark difficult</button>
+              </div>
+              <button class="btn-ghost" id="flashNext">Next →</button>
+            </div>
+            <div class="flash-tools">
+              <button class="btn-ghost" id="flashShuffle">⇅ Shuffle</button>
+              <div class="flash-progress">
+                <div class="flash-progress-fill" id="flashProgress"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- QUIZ PANE -->
+        <div class="out-pane" data-pane="quiz">
+          <div class="empty-state" id="quizEmpty">
+            <div class="empty-art">?</div>
+            <h3>Quiz yourself</h3>
+            <p>Generate first — Lumen will build multiple-choice questions.</p>
+          </div>
+          <div class="quiz-wrap" id="quizWrap" hidden>
+            <div class="quiz-head">
+              <div class="quiz-progress">
+                <div class="quiz-bar"><div class="quiz-bar-fill" id="quizBar"></div></div>
+                <span id="quizCount">Question 1 of 1</span>
+              </div>
+              <div class="quiz-timer" id="quizTimer">00:00</div>
+            </div>
+            <div class="quiz-body" id="quizBody"></div>
+            <div class="quiz-result" id="quizResult" hidden></div>
+          </div>
+        </div>
+
+        <!-- MIND MAP PANE -->
+        <div class="out-pane" data-pane="mindmap">
+          <div class="empty-state" id="mapEmpty">
+            <div class="empty-art">✦</div>
+            <h3>The map of ideas</h3>
+            <p>Generate first — Lumen connects the major concepts.</p>
+          </div>
+          <div class="map-wrap" id="mapWrap" hidden>
+            <div class="map-toolbar">
+              <button class="chip-btn" id="mapZoomIn">+</button>
+              <button class="chip-btn" id="mapZoomOut">−</button>
+              <button class="chip-btn" id="mapReset">Reset view</button>
+              <span class="map-hint">Drag to pan · Scroll to zoom · Click nodes to collapse</span>
+            </div>
+            <div class="map-canvas-wrap">
+              <svg id="mindmap" class="map-canvas"></svg>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ============ RIGHT PANEL ============ -->
+    <aside class="rightpanel" id="rightpanel">
+
+      <!-- Pomodoro -->
+      <section class="rp-section pomodoro">
+        <div class="rp-head">
+          <span class="rp-kicker">Focus</span>
+          <h3>Pomodoro</h3>
+        </div>
+        <div class="pomo-ring-wrap">
+          <svg class="pomo-ring" viewBox="0 0 120 120">
+            <circle class="pomo-track" cx="60" cy="60" r="52" />
+            <circle class="pomo-fill" id="pomoFill" cx="60" cy="60" r="52" />
+          </svg>
+          <div class="pomo-center">
+            <div class="pomo-time" id="pomoTime">25:00</div>
+            <div class="pomo-mode" id="pomoMode">Focus</div>
+          </div>
+        </div>
+        <div class="pomo-controls">
+          <button class="btn-ghost small" id="pomoReset">Reset</button>
+          <button class="btn-primary small" id="pomoToggle">Start</button>
+          <button class="btn-ghost small" id="pomoSkip">Skip</button>
+        </div>
+        <div class="pomo-presets">
+          <button class="chip-btn" data-pomo="25-5">25 / 5</button>
+          <button class="chip-btn" data-pomo="50-10">50 / 10</button>
+          <button class="chip-btn" data-pomo="15-3">15 / 3</button>
+        </div>
+        <div class="pomo-stats">
+          <div><strong id="pomoSessions">0</strong><span>sessions</span></div>
+          <div><strong id="pomoMinutes">0</strong><span>min focused</span></div>
+        </div>
+      </section>
+
+      <!-- Stats -->
+      <section class="rp-section">
+        <div class="rp-head">
+          <span class="rp-kicker">At a glance</span>
+          <h3>Document stats</h3>
+        </div>
+        <div class="stats">
+          <div class="stat">
+            <span class="stat-label">Words</span>
+            <span class="stat-val" id="statWords">0</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Read time</span>
+            <span class="stat-val" id="statRead">0 min</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Sentences</span>
+            <span class="stat-val" id="statSent">0</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Reading level</span>
+            <span class="stat-val" id="statLevel">—</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Key topics -->
+      <section class="rp-section">
+        <div class="rp-head">
+          <span class="rp-kicker">Detected</span>
+          <h3>Key topics</h3>
+        </div>
+        <div class="topics" id="topicsList">
+          <span class="topic-empty">Topics appear after generating.</span>
+        </div>
+      </section>
+
+      <!-- Actions -->
+      <section class="rp-section">
+        <div class="rp-head">
+          <span class="rp-kicker">Library</span>
+          <h3>Save & Export</h3>
+        </div>
+        <div class="rp-actions">
+          <button class="btn-primary block" id="saveBtn">Save to library</button>
+          <div class="export-row">
+            <button class="btn-ghost" id="exportMd">⤓ Markdown</button>
+            <button class="btn-ghost" id="exportTxt">⤓ Text</button>
+            <button class="btn-ghost" id="exportJson">⤓ JSON</button>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <!-- ============ MODALS / OVERLAYS ============ -->
+
+  <!-- Saved files modal -->
+  <div class="modal" id="savedModal" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-panel">
+      <header class="modal-head">
+        <h3>Saved files</h3>
+        <button class="icon-btn" data-close aria-label="Close">×</button>
+      </header>
+      <div class="modal-body">
+        <div class="saved-list" id="savedList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Search palette -->
+  <div class="palette" id="palette" hidden>
+    <div class="palette-backdrop" data-close-palette></div>
+    <div class="palette-panel">
+      <input type="text" id="paletteInput" placeholder="Search notes, flashcards, topics…" autocomplete="off" />
+      <div class="palette-results" id="paletteResults"></div>
+    </div>
+  </div>
+
+  <!-- Toast container -->
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <!-- Loading overlay -->
+  <div class="loader" id="loader" hidden>
+    <div class="loader-inner">
+      <div class="loader-spinner"></div>
+      <div class="loader-text" id="loaderText">Analyzing your notes…</div>
+    </div>
+  </div>
+
+  <script>
+/* =========================================================
+   LUMEN · Smart Study Notes — Application Script
+   Vanilla JS, no framework. Modular by section.
+   ========================================================= */
+
+/* ---------- Tiny utilities ---------- */
+const $  = (sel, ctx = document) => ctx.querySelector(sel);
+const $$ = (sel, ctx = document) => Array.from(ctx.querySelectorAll(sel));
+const debounce = (fn, ms = 200) => {
+  let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
+};
+
+/* ---------- Global state ---------- */
+const state = {
+  rawText: '',
+  summary: null,
+  flashcards: [],
+  flashIndex: 0,
+  flashMarked: new Set(),
+  quiz: [],
+  quizIndex: 0,
+  quizScore: 0,
+  quizAnswered: false,
+  quizTimer: null,
+  quizSeconds: 0,
+  mindmap: null,
+  pomo: {
+    mode: 'focus',       // 'focus' | 'break'
+    focusLen: 25 * 60,
+    breakLen: 5 * 60,
+    remaining: 25 * 60,
+    running: false,
+    interval: null,
+    sessions: 0,
+    minutes: 0
+  },
+  theme: 'dark',
+  saved: []                // saved sessions
+};
+
+/* ---------- LocalStorage layer ---------- */
+const STORE_KEY = 'lumen:v1';
+function persist() {
+  try {
+    const data = {
+      theme: state.theme,
+      saved: state.saved,
+      pomo: { sessions: state.pomo.sessions, minutes: state.pomo.minutes },
+      lastNotes: (state.rawText || '').slice(0, 100000) // cap stored text
+    };
+    const json = JSON.stringify(data);
+    localStorage.setItem(STORE_KEY, json);
+  } catch (e) {
+    // localStorage full or privacy mode — try clearing old saves
+    console.warn('Persist failed:', e.message);
+    try {
+      state.saved = state.saved.slice(0, 5);
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        theme: state.theme,
+        saved: state.saved,
+        pomo: { sessions: state.pomo.sessions, minutes: state.pomo.minutes }
+      }));
+    } catch (_) { /* give up silently */ }
+  }
+}
+function restore() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (data.theme) state.theme = data.theme;
+    if (Array.isArray(data.saved)) state.saved = data.saved;
+    if (data.pomo) {
+      state.pomo.sessions = data.pomo.sessions || 0;
+      state.pomo.minutes = data.pomo.minutes || 0;
+    }
+    if (data.lastNotes) {
+      state.rawText = data.lastNotes;
+      const ta = $('#notesInput');
+      if (ta) ta.value = data.lastNotes;
+    }
+  } catch (e) { /* ignore */ }
+}
+
+/* ---------- Theme ---------- */
+function applyTheme() {
+  document.body.setAttribute('data-theme', state.theme);
+}
+function toggleTheme() {
+  state.theme = state.theme === 'dark' ? 'light' : 'dark';
+  applyTheme();
+  persist();
+}
+
+/* =========================================================
+   TEXT ANALYSIS · NLP-LITE
+   Sentence ranking + keyword extraction + entity guessing.
+   ========================================================= */
+
+const STOPWORDS = new Set(`a about above after again against all am an and any are as at be because been before being below between both but by could did do does doing down during each few for from further had has have having he her here hers herself him himself his how i if in into is it its itself just me more most my myself no nor not of off on once only or other our ours ourselves out over own same she should so some such than that the their theirs them themselves then there these they this those through to too under until up very was we were what when where which while who whom why with would you your yours yourself yourselves also however therefore thus hence may might shall will can cannot does done dont don't doesn't didn't its it's like really actually basically essentially something someone anyone anything everything one two three among across within without upon whose whether either neither always never often sometimes usually rather quite very much many lot lots get got gets getting make made makes making take took takes taking come came comes coming go went goes going say said says seem seemed seems look looks looked find found finds want wants wanted need needs use used uses given gives gave know knew knows think thought thinks tell told tells call called calls work worked works try tried tries become became becomes leave left leaves put puts let lets see saw sees ask asked asks turn turned turns start started starts try tried tries show showed shows shown move moved moves live lived lives believe believed believes bring brought brings happen happened happens write wrote writes provide provided provides sit sat sits stand stood stands lose lost loses pay paid pays meet met meets include included includes continue continued continues set sets learn learned learns change changed changes lead led leads understand understood watch watched stop stopped create created creates speak spoke spoken read reads spend spent spends grow grew open opened opens walk walked walks win won wins offer offered considered consider buy bought waits wait waited served serve died die sent send expected expect built build stay stayed fall fell cut reach reached kill killed remain remained suggest suggested raise raised pass passed sell sold required require reported report decide decided pull pulled return returned explain explained hoped hope developed develop carry carried break broke received receive agreed agree supported support hit produced produce eat ate cover covered catch caught draw drew choose chose caused cause allow allowed`.split(/\s+/));
+
+function tokenize(text) {
+  return text.toLowerCase()
+    .replace(/[^a-z0-9\s'-]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+function splitSentences(text) {
+  // Conservative sentence splitter: keeps abbreviations less broken.
+  return text
+    .replace(/\s+/g, ' ')
+    .split(/(?<=[.!?])\s+(?=[A-Z0-9"'(\[])/g)
+    .map(s => s.trim())
+    .filter(s => s.length > 12);
+}
+
+function wordFreq(words) {
+  const f = new Map();
+  for (const w of words) {
+    if (STOPWORDS.has(w) || w.length < 3) continue;
+    f.set(w, (f.get(w) || 0) + 1);
+  }
+  return f;
+}
+
+function extractKeywords(text, limit = 12) {
+  const sentences = splitSentences(text);
+  const totalSentences = Math.max(sentences.length, 1);
+
+  // Tokenize each sentence separately so we can compute document frequency
+  const sentenceTokens = sentences.map(s => tokenize(s));
+  const allWords = sentenceTokens.flat();
+
+  // Term frequency (raw)
+  const tf = new Map();
+  for (const w of allWords) {
+    if (STOPWORDS.has(w) || w.length < 3) continue;
+    if (/^\d+$/.test(w)) continue; // skip pure numbers
+    tf.set(w, (tf.get(w) || 0) + 1);
+  }
+
+  // Document frequency (in how many sentences does the word appear)
+  const df = new Map();
+  for (const tokens of sentenceTokens) {
+    const seen = new Set();
+    for (const w of tokens) {
+      if (STOPWORDS.has(w) || w.length < 3) continue;
+      if (seen.has(w)) continue;
+      seen.add(w);
+      df.set(w, (df.get(w) || 0) + 1);
+    }
+  }
+
+  // Detect proper nouns (words that appear capitalized in the original text more often than not, mid-sentence)
+  const properNouns = detectProperNouns(text);
+
+  // Score single words: TF * boost(length, proper-noun, position)
+  const singleScores = [];
+  for (const [w, count] of tf.entries()) {
+    if (count < 2 && allWords.length > 200) continue; // require minimum frequency for longer texts
+    // TF-IDF style: rare-but-not-too-rare words score higher
+    const dfVal = df.get(w) || 1;
+    const idf = Math.log(totalSentences / dfVal) + 1;
+    let score = count * idf;
+    // Boost longer words (likely meaningful)
+    score *= 1 + Math.log(1 + w.length) * 0.15;
+    // Boost proper nouns
+    if (properNouns.has(w)) score *= 1.4;
+    singleScores.push({ term: w, score, count, isProper: properNouns.has(w) });
+  }
+  singleScores.sort((a, b) => b.score - a.score);
+
+  // Find quality bigrams: must appear together at least twice, and the bigram's count should be meaningful relative to individual word counts
+  const bigramCount = new Map();
+  for (const tokens of sentenceTokens) {
+    for (let i = 0; i < tokens.length - 1; i++) {
+      const a = tokens[i], b = tokens[i+1];
+      if (STOPWORDS.has(a) || STOPWORDS.has(b)) continue;
+      if (a.length < 3 || b.length < 3) continue;
+      if (/^\d+$/.test(a) || /^\d+$/.test(b)) continue;
+      const bg = a + ' ' + b;
+      bigramCount.set(bg, (bigramCount.get(bg) || 0) + 1);
+    }
+  }
+
+  const bigramScores = [];
+  for (const [bg, count] of bigramCount.entries()) {
+    if (count < 2) continue;
+    const [a, b] = bg.split(' ');
+    const aCount = tf.get(a) || 1;
+    const bCount = tf.get(b) || 1;
+    // Bigram is meaningful if it accounts for a significant share of either word's occurrences
+    const cohesion = count / Math.min(aCount, bCount);
+    if (cohesion < 0.4 && count < 3) continue;
+    let score = count * 2.5 * (1 + cohesion);
+    if (properNouns.has(a) || properNouns.has(b)) score *= 1.3;
+    bigramScores.push({ term: bg, score, count });
+  }
+  bigramScores.sort((a, b) => b.score - a.score);
+
+  // Try trigrams too (more limited)
+  const trigramCount = new Map();
+  for (const tokens of sentenceTokens) {
+    for (let i = 0; i < tokens.length - 2; i++) {
+      const a = tokens[i], b = tokens[i+1], c = tokens[i+2];
+      if (STOPWORDS.has(a) || STOPWORDS.has(c)) continue;
+      if (a.length < 3 || c.length < 3) continue;
+      const tg = a + ' ' + b + ' ' + c;
+      trigramCount.set(tg, (trigramCount.get(tg) || 0) + 1);
+    }
+  }
+  const trigramScores = [];
+  for (const [tg, count] of trigramCount.entries()) {
+    if (count < 2) continue;
+    trigramScores.push({ term: tg, score: count * 3.5 });
+  }
+  trigramScores.sort((a, b) => b.score - a.score);
+
+  // Merge with diversity: prefer multi-word phrases, then high-scoring singles
+  const out = [];
+  const seen = new Set();
+  const subsumed = new Set(); // words that are inside a chosen multi-word phrase
+
+  // First: top trigrams
+  for (const k of trigramScores.slice(0, 5)) {
+    if (out.length >= limit) break;
+    if (seen.has(k.term)) continue;
+    out.push(k);
+    seen.add(k.term);
+    k.term.split(' ').forEach(w => subsumed.add(w));
+  }
+  // Then: bigrams (skip if subsumed)
+  for (const k of bigramScores) {
+    if (out.length >= limit) break;
+    if (seen.has(k.term)) continue;
+    const parts = k.term.split(' ');
+    // Skip if entirely subsumed by a chosen trigram
+    if (parts.every(w => subsumed.has(w))) continue;
+    out.push(k);
+    seen.add(k.term);
+    parts.forEach(w => subsumed.add(w));
+  }
+  // Then: singles (skip if subsumed by a multi-word phrase that beats them)
+  for (const k of singleScores) {
+    if (out.length >= limit) break;
+    if (seen.has(k.term)) continue;
+    if (subsumed.has(k.term) && !k.isProper) continue;
+    out.push(k);
+    seen.add(k.term);
+  }
+  return out;
+}
+
+function detectProperNouns(text) {
+  const proper = new Map(); // word -> { caps: count, lower: count }
+  // Tokenize while preserving case
+  const tokens = text.match(/[A-Za-z][A-Za-z\-]+/g) || [];
+  // Split by sentence first so we can detect sentence-initial caps
+  const sentenceMatches = text.split(/(?<=[.!?])\s+/);
+  for (const sent of sentenceMatches) {
+    const words = sent.match(/[A-Za-z][A-Za-z\-]+/g) || [];
+    words.forEach((w, i) => {
+      const lower = w.toLowerCase();
+      if (lower.length < 3 || STOPWORDS.has(lower)) return;
+      if (!proper.has(lower)) proper.set(lower, { caps: 0, lower: 0, midSentence: 0 });
+      const rec = proper.get(lower);
+      const isCap = /^[A-Z]/.test(w);
+      if (isCap) {
+        rec.caps++;
+        if (i > 0) rec.midSentence++;
+      } else {
+        rec.lower++;
+      }
+    });
+  }
+  // A word is a proper noun if it appears capitalized mid-sentence at least twice,
+  // and capitalization is the dominant form
+  const result = new Set();
+  for (const [w, rec] of proper.entries()) {
+    if (rec.midSentence >= 2 && rec.caps > rec.lower) result.add(w);
+    else if (rec.caps >= 3 && rec.lower === 0) result.add(w);
+  }
+  return result;
+}
+
+function rankSentences(text, keywords) {
+  const sentences = splitSentences(text);
+  const totalSents = sentences.length;
+
+  // Build a keyword lookup keyed by individual words (for fast scoring)
+  // and a list of multi-word keyword phrases
+  const wordScore = new Map();
+  const phrases = [];
+  for (const k of keywords) {
+    const parts = k.term.split(' ');
+    if (parts.length === 1) {
+      wordScore.set(k.term, (wordScore.get(k.term) || 0) + k.score);
+    } else {
+      phrases.push({ term: k.term, score: k.score });
+      // Each component also gets a small boost
+      for (const p of parts) {
+        wordScore.set(p, (wordScore.get(p) || 0) + k.score * 0.3);
+      }
+    }
+  }
+
+  const ranked = sentences.map((s, i) => {
+    if (!isQualitySentence(s)) {
+      return { sentence: s, score: 0, index: i, length: 0, rejected: true };
+    }
+    const words = tokenize(s);
+    const lowerSent = s.toLowerCase();
+    const len = words.length;
+
+    let score = 0;
+    let kwHits = 0;
+    // Single-word keyword matches
+    const seenWords = new Set();
+    for (const w of words) {
+      if (wordScore.has(w) && !seenWords.has(w)) {
+        score += wordScore.get(w);
+        kwHits++;
+        seenWords.add(w);
+      }
+    }
+    // Phrase matches — much higher value
+    for (const p of phrases) {
+      if (lowerSent.includes(p.term)) {
+        score += p.score * 1.5;
+        kwHits += 2;
+      }
+    }
+
+    // Position bonus: first/last sentences carry weight
+    if (i === 0) score *= 1.25;
+    else if (i < 3) score *= 1.15;
+    if (i === totalSents - 1) score *= 1.10;
+
+    // Length sanity
+    if (len < 8) score *= 0.35;
+    else if (len < 12) score *= 0.75;
+    else if (len > 50) score *= 0.65;
+
+    // Density bonus
+    if (len > 0) score += (kwHits / len) * 8;
+
+    // Penalty for sentences that look like list/header noise (mostly capitals, lots of numbers)
+    const capRatio = (s.match(/[A-Z]/g) || []).length / Math.max(s.length, 1);
+    if (capRatio > 0.35) score *= 0.6;
+    const digitRatio = (s.match(/\d/g) || []).length / Math.max(s.length, 1);
+    if (digitRatio > 0.15) score *= 0.7;
+
+    // Boost for sentences that contain definitional language
+    if (/\b(is|are)\s+(a|an|the)\b/.test(s) ||
+        /\b(refers to|means|defined as|known as)\b/i.test(s) ||
+        /\b(because|therefore|thus|consists of|composed of|consists)\b/i.test(s)) {
+      score *= 1.15;
+    }
+
+    return { sentence: s, score, index: i, length: len, kwHits };
+  });
+
+  ranked.sort((a, b) => b.score - a.score);
+  return ranked;
+}
+
+function isQualitySentence(s) {
+  if (!s) return false;
+  const t = s.trim();
+  if (t.length < 20) return false;
+  if (t.length > 600) return false;
+  // Must have at least 3 word characters
+  const wordCount = (t.match(/[A-Za-z]{2,}/g) || []).length;
+  if (wordCount < 5) return false;
+  // Reject sentences that are mostly non-alphabetic (table rows, references, etc.)
+  const alphaRatio = (t.match(/[A-Za-z]/g) || []).length / t.length;
+  if (alphaRatio < 0.55) return false;
+  // Reject pure headings (no terminal punctuation, all-caps-ish)
+  if (!/[.!?]/.test(t) && t === t.toUpperCase()) return false;
+  // Reject sentences that are mostly a URL/email/citation
+  if (/https?:\/\//.test(t) && t.length < 100) return false;
+  // Reject single-word questions or very short content
+  if (/^(What|How|Why|When|Where|Who)\??$/i.test(t)) return false;
+  return true;
+}
+
+// Words that should NEVER be treated as a defined term (sentence starters, pronouns, etc.)
+const NON_TERM_WORDS = new Set([
+  'the','a','an','this','that','these','those','it','its','he','she','they','we','i','you',
+  'what','which','who','when','where','why','how','whose','whom',
+  'however','therefore','thus','hence','moreover','furthermore','additionally',
+  'also','then','now','here','there','today','tomorrow','yesterday',
+  'first','second','third','last','next','previous','final',
+  'in','on','at','by','for','with','from','to','of','and','or','but','if','because',
+  'one','two','three','four','five','some','many','most','few','several','all','each','every','any','no',
+  'such','same','other','another','similar','different',
+  'note','example','figure','table','chapter','section','appendix','page',
+  'fig','ch','sec','eq','ref',
+  'yes','no','ok','okay',
+  'mr','mrs','ms','dr','prof'
+]);
+
+// Common verbs/words that shouldn't be confused with terms when capitalized at sentence start
+const COMMON_LOWERCASE_WORDS = new Set([
+  'be','being','been','am','is','are','was','were','have','has','had','having',
+  'do','does','did','done','doing','will','would','can','could','shall','should','may','might','must',
+  'make','makes','made','making','take','takes','took','taken','taking',
+  'get','gets','got','getting','give','gives','gave','given','giving',
+  'go','goes','went','gone','going','come','comes','came','coming',
+  'see','sees','saw','seen','seeing','know','knows','knew','known','knowing',
+  'think','thinks','thought','thinking','say','says','said','saying',
+  'use','uses','used','using','find','finds','found','finding',
+  'want','wants','wanted','need','needs','needed','try','tries','tried',
+  'show','shows','showed','shown','tell','tells','told',
+  'work','works','worked','call','calls','called','look','looks','looked',
+  'become','becomes','became','seem','seems','seemed','feel','feels','felt',
+  'leave','leaves','left','put','puts','keep','keeps','kept','let','lets',
+  'begin','begins','began','start','starts','started','help','helps','helped',
+  'turn','turns','turned','move','moves','moved','live','lives','lived',
+  'believe','believes','believed','hold','holds','held','bring','brings','brought',
+  'happen','happens','happened','write','writes','wrote','written','provide','provides','provided',
+  'sit','sits','sat','stand','stands','stood','lose','loses','lost',
+  'pay','pays','paid','meet','meets','met','include','includes','included',
+  'continue','continues','continued','set','sets','learn','learns','learned',
+  'change','changes','changed','lead','leads','led','understand','understands','understood',
+  'watch','watches','watched','follow','follows','followed','stop','stops','stopped',
+  'create','creates','created','speak','speaks','spoke','spoken','read','reads','spend','spends','spent',
+  'grow','grows','grew','grown','open','opens','opened','walk','walks','walked','win','wins','won',
+  'offer','offers','offered','remember','remembers','remembered','consider','considers','considered',
+  'appear','appears','appeared','buy','buys','bought','wait','waits','waited','serve','serves','served',
+  'die','dies','died','send','sends','sent','expect','expects','expected','build','builds','built',
+  'stay','stays','stayed','fall','falls','fell','fallen','cut','cuts','reach','reaches','reached',
+  'kill','kills','killed','remain','remains','remained',
+  'suggest','suggests','suggested','raise','raises','raised','pass','passes','passed',
+  'sell','sells','sold','require','requires','required','report','reports','reported',
+  'decide','decides','decided','pull','pulls','pulled','return','returns','returned',
+  'explain','explains','explained','hope','hopes','hoped','develop','develops','developed',
+  'carry','carries','carried','break','breaks','broke','broken','receive','receives','received',
+  'agree','agrees','agreed','support','supports','supported','hit','hits','produce','produces','produced',
+  'eat','eats','ate','eaten','cover','covers','covered','catch','catches','caught','draw','draws','drew','drawn',
+  'choose','chooses','chose','chosen','cause','causes','caused','allow','allows','allowed',
+  'within','without','through','throughout','across','during','before','after','since','until','while',
+  'about','above','below','under','over','around','between','among','against','toward','towards',
+  'into','onto','off','out','up','down','away','back','forward'
+]);
+
+function isPlausibleTerm(term) {
+  if (!term) return false;
+  const t = term.trim();
+  if (t.length < 3 || t.length > 60) return false;
+
+  const words = t.split(/\s+/);
+  if (words.length > 5) return false;
+
+  // First word must be a proper-noun-like capitalized word
+  if (!/^[A-Z]/.test(words[0])) return false;
+
+  // No word should be a non-term word (case-insensitive check on each word)
+  for (const w of words) {
+    const lw = w.toLowerCase().replace(/[^a-z]/g, '');
+    if (NON_TERM_WORDS.has(lw)) return false;
+    if (COMMON_LOWERCASE_WORDS.has(lw)) return false;
+    if (lw.length < 2 && words.length === 1) return false;
+  }
+
+  // Reject single-letter or all-uppercase noise (acronyms are ok if 2-6 chars)
+  if (words.length === 1 && t === t.toUpperCase() && t.length > 6) return false;
+
+  return true;
+}
+
+function findDefinitions(text) {
+  const defs = [];
+  const seen = new Set();
+
+  // Get sentences and check each one
+  const sentences = splitSentences(text);
+
+  for (const sentence of sentences) {
+    if (defs.length >= 8) break;
+
+    // Pattern 1: "X is/was a/an/the [noun phrase] that/which/used/..."
+    // Term must be at the start, capitalized, and followed by "is/are/was/were a/an/the"
+    let m = sentence.match(/^([A-Z][A-Za-z0-9\-]+(?:\s+[A-Z]?[a-z][a-z0-9\-]*){0,4})\s+(?:is|are|was|were)\s+(?:a|an|the)\s+([^.!?]{20,250}[.!?])/);
+    if (m && isPlausibleTerm(m[1])) {
+      // Use original sentence as body — much cleaner than reconstructing it
+      addDef(defs, seen, m[1], sentence.trim());
+      continue;
+    }
+
+    // Pattern 2: "X refers to / means / is defined as / can be described as ..."
+    m = sentence.match(/^([A-Z][A-Za-z0-9\-]+(?:\s+[A-Z]?[a-z][a-z0-9\-]*){0,4})\s+(?:refers to|means|is defined as|is known as|was known as|can be defined as|is called|was called|describes)\s+([^.!?]{15,250}[.!?])/i);
+    if (m && isPlausibleTerm(m[1])) {
+      addDef(defs, seen, m[1], sentence);
+      continue;
+    }
+
+    // Pattern 3: "The X is/was a ..." -> term is X
+    m = sentence.match(/^The\s+([A-Z]?[a-z][a-z0-9\-]*(?:\s+[a-z][a-z0-9\-]*){0,3})\s+(?:is|are|was|were)\s+(?:a|an|the)\s+([^.!?]{20,250}[.!?])/);
+    if (m && m[1].length >= 4 && !NON_TERM_WORDS.has(m[1].toLowerCase().split(' ')[0]) && !COMMON_LOWERCASE_WORDS.has(m[1].toLowerCase().split(' ')[0])) {
+      const term = m[1].charAt(0).toUpperCase() + m[1].slice(1);
+      addDef(defs, seen, term, sentence);
+      continue;
+    }
+  }
+
+  return defs;
+}
+
+function addDef(defs, seen, term, body) {
+  const key = term.toLowerCase().trim();
+  if (seen.has(key)) return;
+  // Final sanity: body should not just be the term repeated
+  if (body.toLowerCase().replace(term.toLowerCase(), '').trim().length < 15) return;
+  seen.add(key);
+  defs.push({ term: term.trim(), body: body.trim() });
+}
+
+function readingLevel(text) {
+  const sentences = splitSentences(text);
+  const words = tokenize(text);
+  if (!sentences.length || !words.length) return '—';
+  const avgLen = words.length / sentences.length;
+  // Approx syllables
+  const syllables = words.reduce((acc, w) => acc + Math.max(1, (w.match(/[aeiouy]+/g) || []).length), 0);
+  // Flesch-Kincaid grade
+  const grade = 0.39 * avgLen + 11.8 * (syllables / words.length) - 15.59;
+  if (grade < 6) return 'Easy';
+  if (grade < 9) return 'Standard';
+  if (grade < 13) return 'Fairly hard';
+  if (grade < 16) return 'Advanced';
+  return 'Scholarly';
+}
+
+/* =========================================================
+   SUMMARY GENERATION
+   ========================================================= */
+
+function generateSummary(text) {
+  if (!text || text.trim().length < 60) return null;
+  const keywords = extractKeywords(text, 14);
+  const ranked = rankSentences(text, keywords);
+  const sentences = splitSentences(text);
+
+  // Filter out rejected (low-quality) sentences
+  const validRanked = ranked.filter(r => !r.rejected && r.score > 0);
+
+  if (validRanked.length === 0) {
+    return null;
+  }
+
+  // Pick takeaways with MMR (Maximum Marginal Relevance) diversity
+  const takeawayCount = Math.min(6, Math.max(3, Math.floor(sentences.length * 0.18)));
+  const takeawaysRanked = pickDiverse(validRanked, takeawayCount, 0.5);
+  // Re-order by original position for readability
+  const takeawaysOrdered = takeawaysRanked.slice().sort((a, b) => a.index - b.index);
+
+  // Nutshell: first sentence of the document (if it's quality) + top sentence
+  let nutshellSents = [];
+  const firstSent = ranked.find(r => r.index === 0);
+  if (firstSent && !firstSent.rejected) {
+    nutshellSents.push(firstSent.sentence);
+  }
+  // Add the top-ranked sentence that isn't already in nutshell
+  for (const r of validRanked) {
+    if (nutshellSents.includes(r.sentence)) continue;
+    nutshellSents.push(r.sentence);
+    if (nutshellSents.length >= 2) break;
+  }
+  const nutshell = nutshellSents.join(' ');
+
+  // Bullet takeaways from MMR pick
+  const takeaways = takeawaysOrdered.map(t => trimToSentence(t.sentence, 220));
+
+  // Definitions
+  const defs = findDefinitions(text);
+
+  // Highlights: top diverse sentences that aren't in takeaways
+  const takeawayIdx = new Set(takeawaysOrdered.map(t => t.index));
+  const remaining = validRanked.filter(r => !takeawayIdx.has(r.index));
+  const highlightsRanked = pickDiverse(remaining, 3, 0.5);
+  const highlightsOrdered = highlightsRanked
+    .slice()
+    .sort((a, b) => a.index - b.index)
+    .map(r => trimToSentence(r.sentence, 240));
+
+  return {
+    nutshell,
+    takeaways,
+    defs,
+    highlights: highlightsOrdered,
+    keywords: keywords.slice(0, 10).map(k => k.term),
+    rankedSentences: ranked,
+    allSentences: sentences
+  };
+}
+
+// MMR-style diverse selection: picks top sentences avoiding redundancy
+function pickDiverse(ranked, k, lambda = 0.5) {
+  const picked = [];
+  const candidates = ranked.slice();
+  if (!candidates.length) return picked;
+  // Pick highest scoring first
+  picked.push(candidates.shift());
+
+  while (picked.length < k && candidates.length > 0) {
+    let bestIdx = -1;
+    let bestScore = -Infinity;
+    for (let i = 0; i < candidates.length; i++) {
+      const c = candidates[i];
+      // Similarity to already-picked sentences (max overlap of content words)
+      let maxSim = 0;
+      const cWords = new Set(tokenize(c.sentence).filter(w => !STOPWORDS.has(w) && w.length >= 4));
+      for (const p of picked) {
+        const pWords = new Set(tokenize(p.sentence).filter(w => !STOPWORDS.has(w) && w.length >= 4));
+        const intersection = [...cWords].filter(w => pWords.has(w)).length;
+        const union = new Set([...cWords, ...pWords]).size;
+        const sim = union > 0 ? intersection / union : 0;
+        if (sim > maxSim) maxSim = sim;
+      }
+      const mmrScore = lambda * c.score - (1 - lambda) * maxSim * Math.max(...ranked.map(r => r.score));
+      if (mmrScore > bestScore) {
+        bestScore = mmrScore;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx === -1) break;
+    picked.push(candidates.splice(bestIdx, 1)[0]);
+  }
+  return picked;
+}
+
+function trimToSentence(s, max) {
+  if (s.length <= max) return s;
+  return s.slice(0, max - 1).replace(/\s+\S*$/, '') + '…';
+}
+
+/* =========================================================
+   FLASHCARD GENERATION
+   Derive Q/A from key sentences and definitions.
+   ========================================================= */
+
+function generateFlashcards(text, summary) {
+  const cards = [];
+  const usedFronts = new Set();
+
+  // From definitions: "What is X?" → body — only for validated terms
+  for (const d of summary.defs) {
+    if (!isPlausibleTerm(d.term)) continue;
+    const front = `What is ${d.term}?`;
+    const back = cleanDefBody(d.body, d.term);
+    if (!back || back.length < 15) continue;
+    if (usedFronts.has(front.toLowerCase())) continue;
+    cards.push({ front, back });
+    usedFronts.add(front.toLowerCase());
+  }
+
+  // From top sentences: make cloze cards
+  const validRanked = summary.rankedSentences.filter(r => !r.rejected && r.score > 0);
+  for (const r of validRanked) {
+    if (cards.length >= 10) break;
+    const card = sentenceToCard(r.sentence, summary.keywords);
+    if (!card) continue;
+    if (usedFronts.has(card.front.toLowerCase())) continue;
+    cards.push(card);
+    usedFronts.add(card.front.toLowerCase());
+  }
+
+  // From rich sentences: try to make "Why/How" cards by looking at because/therefore patterns
+  for (const r of validRanked) {
+    if (cards.length >= 12) break;
+    const card = sentenceToWhyCard(r.sentence);
+    if (!card) continue;
+    if (usedFronts.has(card.front.toLowerCase())) continue;
+    cards.push(card);
+    usedFronts.add(card.front.toLowerCase());
+  }
+
+  return cards;
+}
+
+function cleanDefBody(body, term) {
+  // If body starts with the term, optionally drop it for cleaner answers
+  return body.trim();
+}
+
+function sentenceToCard(sentence, keywords) {
+  // Choose the longest/most-meaningful keyword present in the sentence
+  const lower = sentence.toLowerCase();
+  let chosen = null;
+  let chosenLen = 0;
+  for (const k of keywords) {
+    // Skip if the keyword is too short or contains question words
+    if (k.length < 4) continue;
+    const parts = k.split(' ');
+    if (parts.some(p => NON_TERM_WORDS.has(p) || COMMON_LOWERCASE_WORDS.has(p))) continue;
+    if (lower.includes(k) && k.length > chosenLen) {
+      chosen = k;
+      chosenLen = k.length;
+    }
+  }
+  if (!chosen) return null;
+
+  const re = new RegExp(`\\b(${escapeRegExp(chosen)})\\b`, 'i');
+  const m = sentence.match(re);
+  if (!m) return null;
+
+  // Don't make cloze if the answer is the first word of the sentence (too obvious)
+  if (sentence.indexOf(m[0]) === 0 && chosen.split(' ').length === 1) return null;
+
+  // Don't make cloze if the sentence becomes nonsensical
+  const blank = sentence.replace(re, '______');
+  if (blank.length < 30) return null;
+
+  return {
+    front: `Fill in the blank:\n\n${blank}`,
+    back: m[1]
+  };
+}
+
+function sentenceToWhyCard(sentence) {
+  // Look for sentences with explanatory structure
+  // "X because Y" -> "Why X?" / Y
+  const becauseMatch = sentence.match(/^([^,.!?]{20,150})\s+because\s+([^.!?]{15,200}[.!?])/i);
+  if (becauseMatch) {
+    const claim = becauseMatch[1].trim();
+    const reason = becauseMatch[2].trim();
+    if (claim.length > 15 && reason.length > 10) {
+      return {
+        front: `Why is it the case that: ${claim}?`,
+        back: `Because ${reason}`
+      };
+    }
+  }
+  return null;
+}
+
+function escapeRegExp(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/* =========================================================
+   QUIZ GENERATION
+   MCQs from definitions + cloze sentences.
+   ========================================================= */
+
+function generateQuiz(text, summary) {
+  const questions = [];
+  const usedQs = new Set();
+
+  // From definitions
+  for (const d of summary.defs) {
+    if (!isPlausibleTerm(d.term)) continue;
+    const allDefBodies = summary.defs.map(x => x.body).filter(b => b !== d.body);
+    if (allDefBodies.length < 3) continue;
+    const distractors = pickDistractors(d.body, allDefBodies, 3);
+    if (distractors.length < 3) continue;
+    const q = `Which best describes "${d.term}"?`;
+    if (usedQs.has(q)) continue;
+    usedQs.add(q);
+    questions.push({
+      q,
+      options: shuffle([d.body, ...distractors]),
+      correct: d.body
+    });
+  }
+
+  // From sentences with a clear keyword
+  const validRanked = summary.rankedSentences.filter(r => !r.rejected && r.score > 0);
+  for (const r of validRanked) {
+    if (questions.length >= 8) break;
+    const q = sentenceToMCQ(r.sentence, summary.keywords);
+    if (!q) continue;
+    if (usedQs.has(q.q)) continue;
+    usedQs.add(q.q);
+    questions.push(q);
+  }
+
+  return questions.slice(0, 8);
+}
+
+function sentenceToMCQ(sentence, keywords) {
+  const lower = sentence.toLowerCase();
+  // Find the best keyword to test on: longest, not a stop-style word, present in sentence
+  let chosen = null;
+  let chosenLen = 0;
+  for (const k of keywords) {
+    if (k.length < 4) continue;
+    const parts = k.split(' ');
+    if (parts.length > 2) continue; // 1 or 2 words for cleaner MCQ
+    if (parts.some(p => NON_TERM_WORDS.has(p) || COMMON_LOWERCASE_WORDS.has(p))) continue;
+    if (lower.includes(k) && k.length > chosenLen) {
+      chosen = k;
+      chosenLen = k.length;
+    }
+  }
+  if (!chosen) return null;
+
+  const re = new RegExp(`\\b(${escapeRegExp(chosen)})\\b`, 'i');
+  const m = sentence.match(re);
+  if (!m) return null;
+
+  // Distractors: other valid keywords of similar form
+  const correctLower = m[1].toLowerCase();
+  const correctWordCount = correctLower.split(' ').length;
+  const distractors = keywords
+    .filter(k => {
+      if (k === chosen) return false;
+      const parts = k.split(' ');
+      if (parts.length !== correctWordCount) return false;
+      if (parts.some(p => NON_TERM_WORDS.has(p) || COMMON_LOWERCASE_WORDS.has(p))) return false;
+      if (k.toLowerCase() === correctLower) return false;
+      return true;
+    });
+  const picks = shuffle(distractors).slice(0, 3);
+  if (picks.length < 3) return null;
+
+  const cloze = sentence.replace(re, '______');
+  return {
+    q: cloze,
+    options: shuffle([m[1], ...picks]),
+    correct: m[1]
+  };
+}
+
+function pickDistractors(correct, pool, n) {
+  return shuffle(pool.filter(p => p !== correct)).slice(0, n);
+}
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* =========================================================
+   MIND MAP GENERATION
+   Build a hierarchy from keywords + sentence clustering.
+   ========================================================= */
+
+function generateMindMap(text, summary) {
+  const root = pickTitle(text, summary);
+  // Group keywords by their most-associated sentences
+  const branches = summary.keywords.slice(0, 5).map(kw => ({
+    label: capitalize(kw),
+    keyword: kw,
+    children: []
+  }));
+
+  for (const r of summary.rankedSentences.slice(0, 18)) {
+    // Place the sentence under the first branch whose keyword appears
+    const s = r.sentence.toLowerCase();
+    for (const b of branches) {
+      if (s.includes(b.keyword)) {
+        if (b.children.length < 3) {
+          b.children.push({ label: trimToSentence(r.sentence, 70) });
+        }
+        break;
+      }
+    }
+  }
+
+  return {
+    label: root,
+    children: branches.filter(b => b.children.length > 0)
+  };
+}
+
+function pickTitle(text, summary) {
+  // Try first heading-like line; else most prominent bigram
+  const firstLine = text.split('\n').find(l => l.trim().length > 0 && l.trim().length < 80);
+  if (firstLine && firstLine.length < 60 && !/[.!?]$/.test(firstLine.trim())) {
+    return firstLine.trim();
+  }
+  const bg = summary.keywords.find(k => k.includes(' '));
+  return capitalize(bg || summary.keywords[0] || 'Notes');
+}
+
+function capitalize(s) {
+  return s.split(' ').map(w => w[0]?.toUpperCase() + w.slice(1)).join(' ');
+}
+
+/* =========================================================
+   RENDERING
+   ========================================================= */
+
+function renderStats(text) {
+  const words = text.trim() ? tokenize(text) : [];
+  const sentences = text.trim() ? splitSentences(text) : [];
+  const wc = words.length;
+  const readMin = Math.max(1, Math.round(wc / 220));
+
+  $('#chipWords').textContent = `${wc.toLocaleString()} words`;
+  $('#chipChars').textContent = `${text.length.toLocaleString()} chars`;
+  $('#chipRead').textContent = `${readMin} min read`;
+
+  $('#statWords').textContent = wc.toLocaleString();
+  $('#statSent').textContent = sentences.length;
+  $('#statRead').textContent = `${readMin} min`;
+  $('#statLevel').textContent = wc > 30 ? readingLevel(text) : '—';
+}
+
+function renderTopics(keywords) {
+  const el = $('#topicsList');
+  if (!keywords || !keywords.length) {
+    el.innerHTML = '<span class="topic-empty">Topics appear after generating.</span>';
+    return;
+  }
+  el.innerHTML = keywords.slice(0, 10)
+    .map(k => `<span class="topic">${capitalize(k)}</span>`).join('');
+}
+
+function renderSummary(summary) {
+  if (!summary) return;
+  $('#summaryEmpty').hidden = true;
+  $('#summaryContent').hidden = false;
+
+  // Nutshell (with typing-ish animation)
+  const nut = $('#summaryNutshell');
+  nut.textContent = summary.nutshell;
+
+  // Takeaways
+  $('#summaryTakeaways').innerHTML = summary.takeaways
+    .map(t => `<li>${escapeHtml(t)}</li>`).join('');
+
+  // Defs
+  const defsEl = $('#summaryDefs');
+  if (summary.defs.length === 0) {
+    defsEl.innerHTML = '<div class="def-body" style="color:var(--ink-mute);font-style:italic">No clear definitions found in this text.</div>';
+  } else {
+    defsEl.innerHTML = summary.defs.map(d => `
+      <div class="def">
+        <div class="def-term">${escapeHtml(d.term)}</div>
+        <div class="def-body">${escapeHtml(d.body)}</div>
+      </div>
+    `).join('');
+  }
+
+  // Highlights
+  const hi = $('#summaryHighlights');
+  if (summary.highlights.length === 0) {
+    hi.innerHTML = '<div style="color:var(--ink-mute);font-style:italic;font-size:13px">More content needed for additional highlights.</div>';
+  } else {
+    hi.innerHTML = summary.highlights.map(h => `
+      <div class="highlight">${highlightKeywords(escapeHtml(h), summary.keywords)}</div>
+    `).join('');
+  }
+}
+
+function highlightKeywords(html, keywords) {
+  let out = html;
+  for (const k of keywords.slice(0, 6)) {
+    const re = new RegExp(`\\b(${escapeRegExp(k)})\\b`, 'gi');
+    out = out.replace(re, '<mark class="lumen-highlight">$1</mark>');
+  }
+  return out;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+
+/* ----- Flashcards rendering ----- */
+function renderFlashcard() {
+  if (!state.flashcards.length) {
+    $('#flashEmpty').hidden = false;
+    $('#flashWrap').hidden = true;
+    return;
+  }
+  $('#flashEmpty').hidden = true;
+  $('#flashWrap').hidden = false;
+
+  const card = state.flashcards[state.flashIndex];
+  $('#flashQ').textContent = card.front;
+  $('#flashA').textContent = card.back;
+  $('#flashIndex').textContent = `${state.flashIndex + 1} / ${state.flashcards.length}`;
+  $('#flashCard').classList.remove('flipped');
+  $('#flashCard').classList.toggle('marked', state.flashMarked.has(state.flashIndex));
+  $('#flashMark').textContent = state.flashMarked.has(state.flashIndex) ? '★ Marked' : 'Mark difficult';
+
+  const pct = ((state.flashIndex + 1) / state.flashcards.length) * 100;
+  $('#flashProgress').style.width = `${pct}%`;
+}
+
+/* ----- Quiz rendering ----- */
+function renderQuiz() {
+  if (!state.quiz.length) {
+    $('#quizEmpty').hidden = false;
+    $('#quizWrap').hidden = true;
+    return;
+  }
+  $('#quizEmpty').hidden = true;
+  $('#quizWrap').hidden = false;
+  $('#quizResult').hidden = true;
+
+  if (state.quizIndex >= state.quiz.length) {
+    renderQuizResult();
+    return;
+  }
+
+  const q = state.quiz[state.quizIndex];
+  state.quizAnswered = false;
+  $('#quizCount').textContent = `Question ${state.quizIndex + 1} of ${state.quiz.length}`;
+  $('#quizBar').style.width = `${(state.quizIndex / state.quiz.length) * 100}%`;
+
+  const letters = ['A', 'B', 'C', 'D'];
+  $('#quizBody').innerHTML = `
+    <div class="quiz-question">${escapeHtml(q.q)}</div>
+    <div class="quiz-options">
+      ${q.options.map((opt, i) => `
+        <button class="quiz-option" data-opt="${escapeHtml(opt)}">
+          <span class="qopt-letter">${letters[i]}</span>
+          <span>${escapeHtml(opt)}</span>
+        </button>
+      `).join('')}
+    </div>
+    <div class="quiz-feedback" id="quizFeedback" hidden></div>
+    <div class="quiz-next" id="quizNextWrap" hidden>
+      <button class="btn-primary" id="quizNext">
+        ${state.quizIndex === state.quiz.length - 1 ? 'See results' : 'Next question'} →
+      </button>
+    </div>
+  `;
+
+  // Hook option clicks
+  $$('#quizBody .quiz-option').forEach(btn => {
+    btn.addEventListener('click', () => answerQuiz(btn.dataset.opt));
+  });
+  $('#quizNext')?.addEventListener('click', () => {
+    state.quizIndex++;
+    renderQuiz();
+  });
+}
+
+function answerQuiz(picked) {
+  if (state.quizAnswered) return;
+  state.quizAnswered = true;
+  const q = state.quiz[state.quizIndex];
+  const correct = q.correct;
+  const isRight = picked === correct;
+  if (isRight) state.quizScore++;
+
+  $$('#quizBody .quiz-option').forEach(btn => {
+    btn.disabled = true;
+    const opt = btn.dataset.opt;
+    if (opt === correct) btn.classList.add('correct');
+    else if (opt === picked && !isRight) btn.classList.add('wrong');
+  });
+  const fb = $('#quizFeedback');
+  fb.hidden = false;
+  fb.innerHTML = isRight
+    ? '✓ Correct. Nicely done.'
+    : `✗ Not quite. The answer is <strong>${escapeHtml(correct)}</strong>.`;
+  $('#quizNextWrap').hidden = false;
+}
+
+function renderQuizResult() {
+  stopQuizTimer();
+  const pct = Math.round((state.quizScore / state.quiz.length) * 100);
+  const msg =
+    pct === 100 ? 'Flawless. Truly.' :
+    pct >= 80   ? 'Excellent — you know this material.' :
+    pct >= 60   ? 'Solid. A second pass will lock it in.' :
+    pct >= 40   ? 'A start. Review the flashcards and try again.' :
+                  'No worries. Re-read, then come back fresh.';
+
+  const circ = 2 * Math.PI * 60;
+  const dash = circ * (1 - pct / 100);
+
+  $('#quizResult').hidden = false;
+  $('#quizResult').innerHTML = `
+    <div class="quiz-score-ring">
+      <svg width="140" height="140" viewBox="0 0 140 140">
+        <defs>
+          <linearGradient id="qgrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="var(--accent)"/>
+            <stop offset="100%" stop-color="var(--accent-2)"/>
+          </linearGradient>
+        </defs>
+        <circle class="qr-track" cx="70" cy="70" r="60"/>
+        <circle class="qr-fill" cx="70" cy="70" r="60"
+          stroke-dasharray="${circ}" stroke-dashoffset="${circ}"
+          style="transition:none"/>
+      </svg>
+      <div class="quiz-score-num">${pct}%</div>
+    </div>
+    <h3>${state.quizScore} of ${state.quiz.length} correct</h3>
+    <div class="quiz-msg">${msg} · Time: ${formatTime(state.quizSeconds)}</div>
+    <button class="btn-primary" id="quizRetry">Retry quiz</button>
+  `;
+  // Animate ring
+  requestAnimationFrame(() => {
+    const ring = $('#quizResult .qr-fill');
+    if (ring) {
+      ring.style.transition = 'stroke-dashoffset 800ms cubic-bezier(.2,.7,.3,1)';
+      ring.style.strokeDashoffset = dash;
+    }
+  });
+  $('#quizRetry')?.addEventListener('click', () => {
+    state.quizIndex = 0;
+    state.quizScore = 0;
+    state.quizSeconds = 0;
+    startQuizTimer();
+    renderQuiz();
+  });
+  $('#quizBody').innerHTML = '';
+}
+
+function startQuizTimer() {
+  stopQuizTimer();
+  state.quizTimer = setInterval(() => {
+    state.quizSeconds++;
+    $('#quizTimer').textContent = formatTime(state.quizSeconds);
+  }, 1000);
+  $('#quizTimer').textContent = '00:00';
+}
+function stopQuizTimer() {
+  if (state.quizTimer) { clearInterval(state.quizTimer); state.quizTimer = null; }
+}
+function formatTime(s) {
+  const m = Math.floor(s / 60).toString().padStart(2, '0');
+  const ss = (s % 60).toString().padStart(2, '0');
+  return `${m}:${ss}`;
+}
+
+/* ----- Mind map rendering (SVG, pan/zoom) ----- */
+const mapView = { x: 0, y: 0, k: 1, dragging: false, sx: 0, sy: 0 };
+
+function renderMindMap(tree) {
+  if (!tree) {
+    $('#mapEmpty').hidden = false;
+    $('#mapWrap').hidden = true;
+    return;
+  }
+  $('#mapEmpty').hidden = true;
+  $('#mapWrap').hidden = false;
+
+  // Layout: radial-ish. Root in center, branches around it, leaves outward.
+  const svg = $('#mindmap');
+  const rect = svg.getBoundingClientRect();
+  const W = (rect.width > 10 ? rect.width : 800);
+  const H = (rect.height > 10 ? rect.height : 500);
+  const cx = W / 2, cy = H / 2;
+
+  const branches = tree.children || [];
+  const nodes = [];
+  const links = [];
+
+  nodes.push({ id: 'root', label: tree.label, x: cx, y: cy, level: 0 });
+
+  const angleSpan = Math.PI * 2;
+  const startAngle = -Math.PI / 2;
+  const r1 = Math.min(W, H) * 0.22;
+  const r2 = Math.min(W, H) * 0.38;
+
+  branches.forEach((b, i) => {
+    const angle = startAngle + (i + 0.5) * (angleSpan / Math.max(branches.length, 1));
+    const bx = cx + Math.cos(angle) * r1;
+    const by = cy + Math.sin(angle) * r1;
+    const bid = `b${i}`;
+    nodes.push({ id: bid, label: b.label, x: bx, y: by, level: 1, collapsed: false });
+    links.push({ from: 'root', to: bid });
+
+    const leaves = b.children || [];
+    leaves.forEach((leaf, j) => {
+      const leafSpan = Math.PI / 3.5;
+      const baseAngle = angle - leafSpan / 2;
+      const lAngle = baseAngle + (j + 0.5) * (leafSpan / Math.max(leaves.length, 1));
+      const lx = cx + Math.cos(lAngle) * r2;
+      const ly = cy + Math.sin(lAngle) * r2;
+      const lid = `${bid}-l${j}`;
+      nodes.push({ id: lid, label: leaf.label, x: lx, y: ly, level: 2, parent: bid });
+      links.push({ from: bid, to: lid });
+    });
+  });
+
+  // Build SVG
+  svg.innerHTML = `<g id="mmRoot"></g>`;
+  const g = $('#mmRoot');
+
+  // Links
+  for (const l of links) {
+    const a = nodes.find(n => n.id === l.from);
+    const b = nodes.find(n => n.id === l.to);
+    if (!a || !b) continue;
+    const cx1 = (a.x + b.x) / 2;
+    const cy1 = (a.y + b.y) / 2 + (b.y - a.y) * 0.05;
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', `M ${a.x} ${a.y} Q ${cx1} ${cy1} ${b.x} ${b.y}`);
+    path.setAttribute('class', `mm-link mm-link-${l.from}-${l.to}`);
+    path.dataset.parent = l.from;
+    path.dataset.child = l.to;
+    g.appendChild(path);
+  }
+
+  // Nodes (animated in)
+  nodes.forEach((n, i) => {
+    const gn = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    gn.setAttribute('class', `mm-node mm-node-${n.id}`);
+    gn.setAttribute('transform', `translate(${n.x}, ${n.y})`);
+    gn.style.opacity = '0';
+    gn.style.transition = `opacity 400ms ease ${i * 40}ms, transform 400ms ease ${i * 40}ms`;
+    gn.dataset.id = n.id;
+    gn.dataset.level = n.level;
+
+    const padX = n.level === 0 ? 14 : 10;
+    const padY = n.level === 0 ? 10 : 7;
+    const fontSize = n.level === 0 ? 14 : 12;
+    // Measure (approx) — set text first
+    const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    const label = n.level === 2 ? trimToSentence(n.label, 36) : n.label;
+    txt.textContent = label;
+    txt.setAttribute('class', `mm-node-text ${n.level === 0 ? 'root' : ''}`);
+    txt.setAttribute('text-anchor', 'middle');
+    txt.setAttribute('dy', '0.35em');
+    txt.setAttribute('font-size', fontSize);
+
+    // Approx width: char count * 6.5
+    const w = Math.max(80, label.length * (fontSize * 0.55) + padX * 2);
+    const h = fontSize + padY * 2;
+
+    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    rect.setAttribute('x', -w / 2);
+    rect.setAttribute('y', -h / 2);
+    rect.setAttribute('width', w);
+    rect.setAttribute('height', h);
+    rect.setAttribute('rx', 8);
+    rect.setAttribute('class', `mm-node-rect ${n.level === 0 ? 'root' : n.level === 1 ? 'l1' : ''}`);
+
+    gn.appendChild(rect);
+    gn.appendChild(txt);
+    g.appendChild(gn);
+
+    // Click to collapse (only level 1)
+    if (n.level === 1) {
+      gn.addEventListener('click', () => toggleBranch(n.id));
+    }
+
+    requestAnimationFrame(() => { gn.style.opacity = '1'; });
+  });
+
+  applyMapTransform();
+}
+
+function toggleBranch(bid) {
+  const node = $(`.mm-node-${bid}`);
+  if (!node) return;
+  const collapsed = node.classList.toggle('collapsed');
+  // Hide / show children
+  $$(`.mm-node[data-id^="${bid}-l"]`).forEach(n => {
+    n.style.opacity = collapsed ? '0' : '1';
+    n.style.pointerEvents = collapsed ? 'none' : 'auto';
+  });
+  $$('#mmRoot .mm-link').forEach(l => {
+    if (l.dataset.parent === bid) {
+      l.style.opacity = collapsed ? '0' : '1';
+    }
+  });
+}
+
+function applyMapTransform() {
+  const g = $('#mmRoot');
+  if (!g) return;
+  g.setAttribute('transform', `translate(${mapView.x}, ${mapView.y}) scale(${mapView.k})`);
+}
+
+function setupMapInteraction() {
+  const svg = $('#mindmap');
+  if (!svg) return;
+  svg.addEventListener('wheel', (e) => {
+    if (!$('#mmRoot')) return;
+    e.preventDefault();
+    const factor = e.deltaY > 0 ? 0.92 : 1.08;
+    mapView.k = Math.max(0.4, Math.min(2.5, mapView.k * factor));
+    applyMapTransform();
+  }, { passive: false });
+
+  svg.addEventListener('mousedown', (e) => {
+    mapView.dragging = true;
+    mapView.sx = e.clientX - mapView.x;
+    mapView.sy = e.clientY - mapView.y;
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!mapView.dragging) return;
+    mapView.x = e.clientX - mapView.sx;
+    mapView.y = e.clientY - mapView.sy;
+    applyMapTransform();
+  });
+  window.addEventListener('mouseup', () => { mapView.dragging = false; });
+
+  $('#mapZoomIn').addEventListener('click', () => {
+    mapView.k = Math.min(2.5, mapView.k * 1.15);
+    applyMapTransform();
+  });
+  $('#mapZoomOut').addEventListener('click', () => {
+    mapView.k = Math.max(0.4, mapView.k / 1.15);
+    applyMapTransform();
+  });
+  $('#mapReset').addEventListener('click', () => {
+    mapView.x = 0; mapView.y = 0; mapView.k = 1;
+    applyMapTransform();
+  });
+}
+
+/* =========================================================
+   GENERATE — orchestrates everything
+   ========================================================= */
+
+function generate() {
+  const text = $('#notesInput').value.trim();
+  if (text.length < 60) {
+    toast('Add more text first — at least a paragraph.', 'bad');
+    return;
+  }
+  state.rawText = text;
+  showLoader('Analyzing your notes…');
+
+  // Single setTimeout to allow the loader to paint, then do ALL work synchronously
+  setTimeout(function() {
+    try {
+      // 1. Summary
+      var summary = generateSummary(text);
+      if (!summary) {
+        hideLoader();
+        toast('Could not analyze this text. Try longer, richer content (2+ paragraphs work best).', 'bad');
+        return;
+      }
+      state.summary = summary;
+
+      // 2. Flashcards
+      state.flashcards = generateFlashcards(text, summary);
+      state.flashIndex = 0;
+      state.flashMarked = new Set();
+
+      // 3. Quiz
+      state.quiz = generateQuiz(text, summary);
+      state.quizIndex = 0;
+      state.quizScore = 0;
+      state.quizSeconds = 0;
+
+      // 4. Mind map data
+      state.mindmap = generateMindMap(text, summary);
+
+      // 5. Render summary
+      renderSummary(summary);
+      renderTopics(summary.keywords);
+
+      // 6. Render flashcards
+      renderFlashcard();
+
+      // 7. Render quiz
+      renderQuiz();
+      if (state.quiz.length) startQuizTimer();
+
+      // 8. Render mind map — make its tab visible first so SVG gets dimensions
+      var prevTab = 'summary';
+      try {
+        var activeBtn = document.querySelector('.out-tab.active');
+        if (activeBtn && activeBtn.dataset.tab) prevTab = activeBtn.dataset.tab;
+      } catch(e) {}
+
+      switchOutputTab('mindmap');
+      // Force layout recalc
+      var svgEl = document.getElementById('mindmap');
+      if (svgEl) svgEl.getBoundingClientRect();
+      renderMindMap(state.mindmap);
+      switchOutputTab(prevTab);
+
+      // 9. Done
+      hideLoader();
+      toast('Done — check the tabs below.', 'good');
+      var outputEl = document.getElementById('output');
+      if (outputEl) outputEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      persist();
+
+    } catch (err) {
+      console.error('Lumen generate error:', err);
+      hideLoader();
+      toast('Something went wrong: ' + (err && err.message ? err.message : 'unknown error'), 'bad');
+    }
+  }, 80);
+}
+
+/* =========================================================
+   PDF EXTRACTION (PDF.js)
+   ========================================================= */
+
+// Wait for PDF.js library to be available (with timeout)
+function waitForPdfJs(timeoutMs) {
+  timeoutMs = timeoutMs || 5000;
+  return new Promise(function(resolve, reject) {
+    if (window.pdfjsLib) return resolve(window.pdfjsLib);
+    var start = Date.now();
+    var iv = setInterval(function() {
+      if (window.pdfjsLib) {
+        clearInterval(iv);
+        resolve(window.pdfjsLib);
+      } else if (Date.now() - start > timeoutMs) {
+        clearInterval(iv);
+        reject(new Error('PDF.js library did not load. Check your internet connection (it loads from cdnjs.cloudflare.com).'));
+      }
+    }, 100);
+  });
+}
+
+async function extractPDF(file) {
+  const prog = $('#dzProgress');
+  const bar = $('#dzBarFill');
+  const status = $('#dzStatus');
+  prog.hidden = false;
+  bar.style.width = '0%';
+  status.textContent = 'Loading PDF reader…';
+
+  try {
+    // Wait for PDF.js to be loaded
+    await waitForPdfJs(5000);
+
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    status.textContent = 'Reading PDF…';
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+    const pageTexts = [];
+
+    for (let i = 1; i <= pdf.numPages; i++) {
+      status.textContent = `Reading page ${i} of ${pdf.numPages}…`;
+      bar.style.width = `${(i / pdf.numPages) * 100}%`;
+      const page = await pdf.getPage(i);
+      const tc = await page.getTextContent();
+      const pageText = reconstructPageText(tc.items);
+      if (pageText) pageTexts.push(pageText);
+    }
+
+    // Clean up the assembled text
+    let full = pageTexts.join('\n\n');
+    full = cleanPdfText(full);
+
+    if (!full || full.length < 30) {
+      status.textContent = 'PDF appears to have no extractable text (might be scanned/image-based).';
+      toast('No text found in this PDF. It may be a scanned/image PDF — try a text-based PDF.', 'bad');
+      return;
+    }
+
+    $('#notesInput').value = full;
+    state.rawText = full;
+    renderStats(full);
+    // Switch back to paste tab so they can see/edit
+    $$('.comp-tab').forEach(t => t.classList.toggle('active', t.dataset.comp === 'paste'));
+    $$('.comp-pane').forEach(p => p.classList.toggle('active', p.dataset.pane === 'paste'));
+    status.textContent = `Done — ${pdf.numPages} pages extracted (${full.length.toLocaleString()} chars).`;
+    toast(`PDF loaded: ${pdf.numPages} pages. Click Generate to analyze.`, 'good');
+    setTimeout(() => { prog.hidden = true; }, 2000);
+  } catch (e) {
+    console.error('PDF extraction error:', e);
+    status.textContent = e.message || 'Could not read this PDF.';
+    toast('PDF error: ' + (e.message || 'unknown'), 'bad');
+    setTimeout(() => { prog.hidden = true; }, 4000);
+  }
+}
+
+// Reconstruct page text from PDF.js text items using position information.
+// PDF.js gives each text run an x,y position; we group by line then by paragraph.
+function reconstructPageText(items) {
+  if (!items || items.length === 0) return '';
+
+  // Each item has: str, transform (matrix with x at [4], y at [5]), height, width, hasEOL
+  // Group items into lines by y-coordinate
+  const lines = [];
+  let currentLine = null;
+  let lastY = null;
+
+  for (const it of items) {
+    if (!it.str) continue;
+    const y = it.transform ? it.transform[5] : 0;
+    const x = it.transform ? it.transform[4] : 0;
+    const h = it.height || 12;
+
+    // Items with the same baseline (within tolerance) belong to the same line
+    if (lastY === null || Math.abs(y - lastY) < Math.max(h * 0.5, 2)) {
+      if (!currentLine) {
+        currentLine = { y, items: [] };
+        lines.push(currentLine);
+      }
+      currentLine.items.push({ str: it.str, x, hasEOL: it.hasEOL });
+      lastY = y;
+    } else {
+      currentLine = { y, items: [{ str: it.str, x, hasEOL: it.hasEOL }] };
+      lines.push(currentLine);
+      lastY = y;
+    }
+  }
+
+  // Build lines as strings, joining items in x-order with appropriate spacing
+  const lineStrings = lines.map(line => {
+    line.items.sort((a, b) => a.x - b.x);
+    let out = '';
+    let lastX = null;
+    for (const it of line.items) {
+      if (lastX !== null) {
+        // If gap suggests a space wasn't included, add one
+        const gap = it.x - lastX;
+        if (gap > 1 && !out.endsWith(' ') && !it.str.startsWith(' ')) {
+          out += ' ';
+        }
+      }
+      out += it.str;
+      lastX = it.x + (it.str.length * 4); // rough approximation
+    }
+    return out.trim();
+  }).filter(s => s.length > 0);
+
+  // Detect paragraph breaks: large vertical gap between consecutive lines indicates new paragraph
+  const paragraphs = [];
+  let currentPara = [];
+  for (let i = 0; i < lines.length; i++) {
+    const text = lineStrings[i];
+    if (!text) continue;
+
+    if (i > 0) {
+      const gap = lines[i - 1].y - lines[i].y; // PDFs typically have y decreasing
+      const lineHeight = Math.abs(gap) || 12;
+      // Large gap = paragraph break
+      if (lineHeight > 18) {
+        if (currentPara.length) {
+          paragraphs.push(currentPara.join(' '));
+          currentPara = [];
+        }
+      }
+    }
+    currentPara.push(text);
+  }
+  if (currentPara.length) paragraphs.push(currentPara.join(' '));
+
+  // Within each paragraph, join hyphenated line-breaks: "evolu-\ntion" → "evolution"
+  return paragraphs
+    .map(p => p.replace(/(\w)-\s+(\w)/g, '$1$2'))
+    .join('\n\n');
+}
+
+// Clean common PDF artifacts: page numbers, headers/footers, repeated lines, weird unicode
+function cleanPdfText(text) {
+  // Normalize whitespace
+  let t = text
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .replace(/[\u00A0\u202F]/g, ' ')        // non-breaking spaces
+    .replace(/[\u2018\u2019]/g, "'")        // smart single quotes
+    .replace(/[\u201C\u201D]/g, '"')        // smart double quotes
+    .replace(/\u2013|\u2014/g, '-')         // en/em dashes
+    .replace(/\uFB00/g, 'ff').replace(/\uFB01/g, 'fi').replace(/\uFB02/g, 'fl')  // ligatures
+    .replace(/\uFB03/g, 'ffi').replace(/\uFB04/g, 'ffl')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ +\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n');
+
+  // Remove standalone page numbers (lines that are just digits)
+  t = t.split('\n').filter(line => {
+    const stripped = line.trim();
+    if (!stripped) return true; // keep blanks for paragraph structure
+    if (/^\d{1,4}$/.test(stripped)) return false; // pure page number
+    if (/^Page\s+\d+(\s+of\s+\d+)?$/i.test(stripped)) return false;
+    return true;
+  }).join('\n');
+
+  // Remove repeated header/footer lines (lines that appear 3+ times)
+  const lineCount = new Map();
+  const lines = t.split('\n');
+  for (const line of lines) {
+    const s = line.trim();
+    if (s.length < 5 || s.length > 100) continue;
+    lineCount.set(s, (lineCount.get(s) || 0) + 1);
+  }
+  const repeatedLines = new Set();
+  for (const [s, c] of lineCount.entries()) {
+    if (c >= 3) repeatedLines.add(s);
+  }
+  t = lines.filter(line => !repeatedLines.has(line.trim())).join('\n');
+
+  // Final tidying
+  t = t.replace(/\n{3,}/g, '\n\n').trim();
+
+  return t;
+}
+
+/* =========================================================
+   POMODORO
+   ========================================================= */
+
+const POMO_CIRC = 2 * Math.PI * 52; // 326.7
+
+function renderPomo() {
+  const total = state.pomo.mode === 'focus' ? state.pomo.focusLen : state.pomo.breakLen;
+  const r = state.pomo.remaining;
+  const m = Math.floor(r / 60).toString().padStart(2, '0');
+  const s = (r % 60).toString().padStart(2, '0');
+  $('#pomoTime').textContent = `${m}:${s}`;
+  $('#pomoMode').textContent = state.pomo.mode === 'focus' ? 'Focus' : 'Break';
+
+  const fill = $('#pomoFill');
+  const pct = 1 - (r / total);
+  fill.style.strokeDashoffset = POMO_CIRC * pct;
+  fill.classList.toggle('break', state.pomo.mode === 'break');
+
+  $('#pomoToggle').textContent = state.pomo.running ? 'Pause' : 'Start';
+  $('#pomoSessions').textContent = state.pomo.sessions;
+  $('#pomoMinutes').textContent = state.pomo.minutes;
+}
+
+function tickPomo() {
+  state.pomo.remaining--;
+  if (state.pomo.remaining <= 0) {
+    // Switch mode
+    playBeep();
+    if (state.pomo.mode === 'focus') {
+      state.pomo.sessions++;
+      state.pomo.minutes += Math.floor(state.pomo.focusLen / 60);
+      state.pomo.mode = 'break';
+      state.pomo.remaining = state.pomo.breakLen;
+      toast('Focus session complete. Take a break.', 'good');
+    } else {
+      state.pomo.mode = 'focus';
+      state.pomo.remaining = state.pomo.focusLen;
+      toast('Break over. Back to focus.', 'good');
+    }
+    persist();
+  }
+  renderPomo();
+}
+
+function togglePomo() {
+  if (state.pomo.running) {
+    clearInterval(state.pomo.interval);
+    state.pomo.interval = null;
+    state.pomo.running = false;
+  } else {
+    state.pomo.running = true;
+    state.pomo.interval = setInterval(tickPomo, 1000);
+  }
+  renderPomo();
+}
+
+function resetPomo() {
+  clearInterval(state.pomo.interval);
+  state.pomo.interval = null;
+  state.pomo.running = false;
+  state.pomo.mode = 'focus';
+  state.pomo.remaining = state.pomo.focusLen;
+  renderPomo();
+}
+
+function skipPomo() {
+  state.pomo.remaining = 1;
+  tickPomo();
+}
+
+function setPomoPreset(preset) {
+  const [f, b] = preset.split('-').map(Number);
+  state.pomo.focusLen = f * 60;
+  state.pomo.breakLen = b * 60;
+  resetPomo();
+  $$('.pomo-presets .chip-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.pomo === preset);
+  });
+}
+
+function playBeep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    o.type = 'sine';
+    o.frequency.value = 660;
+    g.gain.setValueAtTime(0.0001, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.6);
+    o.start();
+    o.stop(ctx.currentTime + 0.7);
+  } catch (e) { /* no audio */ }
+}
+
+/* =========================================================
+   SAVE / LIBRARY / EXPORT
+   ========================================================= */
+
+function saveCurrent() {
+  if (!state.summary) {
+    toast('Generate first, then save.', 'bad');
+    return;
+  }
+  const title = state.mindmap?.label || 'Untitled note';
+  // Strip heavy analysis arrays that aren't needed for display
+  const lightSummary = {
+    nutshell: state.summary.nutshell,
+    takeaways: state.summary.takeaways,
+    defs: state.summary.defs,
+    highlights: state.summary.highlights,
+    keywords: state.summary.keywords
+  };
+  const entry = {
+    id: Date.now(),
+    title,
+    date: new Date().toISOString(),
+    rawText: state.rawText,
+    summary: lightSummary,
+    flashcards: state.flashcards,
+    quiz: state.quiz,
+    mindmap: state.mindmap
+  };
+  state.saved.unshift(entry);
+  state.saved = state.saved.slice(0, 20); // cap
+  persist();
+  toast(`Saved: ${title}`, 'good');
+}
+
+function loadEntry(id) {
+  const entry = state.saved.find(s => s.id === id);
+  if (!entry) return;
+  $('#notesInput').value = entry.rawText;
+  state.rawText = entry.rawText;
+  state.summary = entry.summary;
+  state.flashcards = entry.flashcards;
+  state.flashIndex = 0;
+  state.flashMarked = new Set();
+  state.quiz = entry.quiz;
+  state.quizIndex = 0;
+  state.quizScore = 0;
+  state.quizSeconds = 0;
+  state.mindmap = entry.mindmap;
+
+  renderStats(entry.rawText);
+  renderSummary(entry.summary);
+  renderTopics(entry.summary.keywords);
+  renderFlashcard();
+  renderQuiz();
+  if (state.quiz.length) startQuizTimer();
+  renderMindMap(state.mindmap);
+  closeSavedModal();
+  toast(`Loaded: ${entry.title}`, 'good');
+  $('#output').scrollIntoView({ behavior: 'smooth' });
+}
+
+function deleteEntry(id) {
+  state.saved = state.saved.filter(s => s.id !== id);
+  persist();
+  renderSavedList();
+}
+
+function renderSavedList() {
+  const el = $('#savedList');
+  if (!state.saved.length) {
+    el.innerHTML = '<div style="text-align:center;padding:30px;color:var(--ink-mute);font-size:13px">No saved files yet. Generate a summary and press <strong>Save to library</strong>.</div>';
+    return;
+  }
+  el.innerHTML = state.saved.map(s => `
+    <div class="saved-item">
+      <div class="saved-item-text">
+        <div class="saved-item-title">${escapeHtml(s.title)}</div>
+        <div class="saved-item-meta">${new Date(s.date).toLocaleString()} · ${s.flashcards.length} cards · ${s.quiz.length} questions</div>
+      </div>
+      <div class="saved-item-actions">
+        <button class="chip-btn" data-load="${s.id}">Open</button>
+        <button class="chip-btn" data-del="${s.id}">Delete</button>
+      </div>
+    </div>
+  `).join('');
+
+  $$('#savedList [data-load]').forEach(b => b.addEventListener('click', () => loadEntry(Number(b.dataset.load))));
+  $$('#savedList [data-del]').forEach(b => b.addEventListener('click', () => deleteEntry(Number(b.dataset.del))));
+}
+
+function openSavedModal() {
+  renderSavedList();
+  $('#savedModal').hidden = false;
+}
+function closeSavedModal() {
+  $('#savedModal').hidden = true;
+}
+
+/* ----- Exports ----- */
+function exportMarkdown() {
+  if (!state.summary) { toast('Generate first.', 'bad'); return; }
+  const s = state.summary;
+  const title = state.mindmap?.label || 'Notes';
+  const today = new Date().toLocaleDateString();
+
+  let md = `# ${title}\n\n`;
+  md += `*Generated by Lumen · ${today}*\n\n`;
+  md += `## In a nutshell\n\n${s.nutshell}\n\n`;
+  md += `## Key takeaways\n\n`;
+  for (const t of s.takeaways) md += `- ${t}\n`;
+  md += `\n`;
+  if (s.defs.length) {
+    md += `## Definitions\n\n`;
+    for (const d of s.defs) md += `**${d.term}** — ${d.body}\n\n`;
+  }
+  if (s.highlights.length) {
+    md += `## Highlights\n\n`;
+    for (const h of s.highlights) md += `> ${h}\n\n`;
+  }
+  md += `## Topics\n\n${s.keywords.map(k => `\`${k}\``).join(' · ')}\n\n`;
+
+  if (state.flashcards.length) {
+    md += `## Flashcards\n\n`;
+    state.flashcards.forEach((c, i) => {
+      md += `**${i+1}. ${c.front.replace(/\n/g, ' ')}**\n\n— ${c.back}\n\n`;
+    });
+  }
+  if (state.quiz.length) {
+    md += `## Quiz\n\n`;
+    state.quiz.forEach((q, i) => {
+      md += `**${i+1}. ${q.q.replace(/\n/g, ' ')}**\n\n`;
+      q.options.forEach((o, j) => {
+        const letter = ['A','B','C','D'][j];
+        const star = o === q.correct ? ' ✓' : '';
+        md += `- ${letter}. ${o}${star}\n`;
+      });
+      md += `\n`;
+    });
+  }
+  download(`${slugify(title)}.md`, md, 'text/markdown');
+}
+
+function exportText() {
+  if (!state.summary) { toast('Generate first.', 'bad'); return; }
+  const s = state.summary;
+  let text = `${state.mindmap?.label || 'Notes'}\n${'='.repeat(40)}\n\n`;
+  text += `IN A NUTSHELL\n${s.nutshell}\n\n`;
+  text += `KEY TAKEAWAYS\n${s.takeaways.map(t => `• ${t}`).join('\n')}\n\n`;
+  if (s.defs.length) {
+    text += `DEFINITIONS\n${s.defs.map(d => `${d.term}: ${d.body}`).join('\n\n')}\n\n`;
+  }
+  text += `TOPICS: ${s.keywords.join(', ')}\n`;
+  download(`${slugify(state.mindmap?.label || 'notes')}.txt`, text, 'text/plain');
+}
+
+function exportJSON() {
+  if (!state.summary) { toast('Generate first.', 'bad'); return; }
+  const payload = {
+    title: state.mindmap?.label,
+    generatedAt: new Date().toISOString(),
+    rawText: state.rawText,
+    summary: state.summary,
+    flashcards: state.flashcards,
+    quiz: state.quiz,
+    mindmap: state.mindmap
+  };
+  download(`${slugify(state.mindmap?.label || 'notes')}.json`, JSON.stringify(payload, null, 2), 'application/json');
+}
+
+function download(filename, content, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  toast(`Exported ${filename}`, 'good');
+}
+
+function slugify(s) {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'notes';
+}
+
+/* =========================================================
+   TOASTS & LOADER
+   ========================================================= */
+
+function toast(message, kind = '') {
+  const el = document.createElement('div');
+  el.className = `toast ${kind}`;
+  el.innerHTML = `<span class="toast-dot"></span><span>${escapeHtml(message)}</span>`;
+  $('#toasts').appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateX(20px)';
+    el.style.transition = 'all 240ms';
+    setTimeout(() => el.remove(), 280);
+  }, 3000);
+}
+
+function showLoader(text) {
+  $('#loaderText').textContent = text || 'Working…';
+  $('#loader').hidden = false;
+}
+function updateLoader(text) { $('#loaderText').textContent = text; }
+function hideLoader() { $('#loader').hidden = true; }
+
+/* =========================================================
+   SEARCH PALETTE
+   ========================================================= */
+
+function openPalette() {
+  $('#palette').hidden = false;
+  $('#paletteInput').value = '';
+  renderPaletteResults('');
+  setTimeout(() => $('#paletteInput').focus(), 50);
+}
+function closePalette() { $('#palette').hidden = true; }
+
+function renderPaletteResults(q) {
+  const el = $('#paletteResults');
+  const items = [];
+
+  // Saved files
+  state.saved.forEach(s => {
+    items.push({ label: s.title, hint: 'Saved · ' + new Date(s.date).toLocaleDateString(), action: () => { loadEntry(s.id); closePalette(); } });
+  });
+  // Topics
+  if (state.summary) {
+    state.summary.keywords.forEach(k => {
+      items.push({ label: capitalize(k), hint: 'Topic', action: () => { switchView('notes'); closePalette(); scrollToTopicMatch(k); } });
+    });
+  }
+  // Views
+  ['Dashboard','Notes','Flashcards','Quiz','Mind Map','Pomodoro','Saved Files'].forEach(v => {
+    items.push({ label: v, hint: 'Section', action: () => { switchView(v.toLowerCase().replace(/\s+/g, '')); closePalette(); } });
+  });
+
+  const filtered = q
+    ? items.filter(i => i.label.toLowerCase().includes(q.toLowerCase()))
+    : items.slice(0, 12);
+
+  if (!filtered.length) {
+    el.innerHTML = '<div class="palette-empty">No matches.</div>';
+    return;
+  }
+  el.innerHTML = filtered.map((it, i) => `
+    <div class="palette-item ${i === 0 ? 'sel' : ''}" data-i="${i}">
+      <span>${escapeHtml(it.label)}</span>
+      <span style="margin-left:auto;font-size:11px;color:var(--ink-mute);font-family:var(--font-mono)">${escapeHtml(it.hint)}</span>
+    </div>
+  `).join('');
+  $$('#paletteResults .palette-item').forEach((row, i) => {
+    row.addEventListener('click', () => filtered[i].action());
+  });
+}
+
+function scrollToTopicMatch(term) {
+  // Highlight keyword in textarea (simple selection)
+  const ta = $('#notesInput');
+  const idx = ta.value.toLowerCase().indexOf(term.toLowerCase());
+  if (idx >= 0) {
+    ta.focus();
+    ta.setSelectionRange(idx, idx + term.length);
+    ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+}
+
+/* =========================================================
+   VIEW SWITCHING (sidebar nav)
+   ========================================================= */
+
+function switchView(view) {
+  $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+  const label = $(`.nav-item[data-view="${view}"]`)?.textContent.trim() || 'Dashboard';
+  $('#currentCrumb').textContent = label;
+
+  // Different views just jump-scroll to relevant section/tab
+  const map = {
+    dashboard: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
+    notes:     () => { window.scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => $('#notesInput').focus(), 400); },
+    flashcards:() => { switchOutputTab('flashcards'); $('#output').scrollIntoView({ behavior:'smooth' }); },
+    quiz:      () => { switchOutputTab('quiz'); $('#output').scrollIntoView({ behavior:'smooth' }); },
+    mindmap:   () => { switchOutputTab('mindmap'); $('#output').scrollIntoView({ behavior:'smooth' }); },
+    pomodoro:  () => { $('#rightpanel').classList.add('open'); $('.pomodoro').scrollIntoView({ behavior:'smooth' }); },
+    saved:     () => openSavedModal(),
+    savedfiles:() => openSavedModal()
+  };
+  (map[view] || map.dashboard)();
+
+  // Close mobile sidebar
+  if (window.innerWidth < 820) $('#sidebar').classList.remove('open');
+}
+
+function switchOutputTab(tab) {
+  $$('.out-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+  $$('.out-pane').forEach(p => p.classList.toggle('active', p.dataset.pane === tab));
+}
+
+/* =========================================================
+   SAMPLE TEXT (for quick demo)
+   ========================================================= */
+
+const SAMPLE_TEXT = `Photosynthesis is the biochemical process by which green plants, algae, and certain bacteria convert light energy, usually from the sun, into chemical energy stored in glucose. It occurs primarily in the chloroplasts of plant cells, where the green pigment chlorophyll absorbs sunlight. The overall reaction combines carbon dioxide from the air with water from the soil to produce glucose and oxygen.
+
+Photosynthesis takes place in two main stages: the light-dependent reactions and the light-independent reactions, also known as the Calvin cycle. The light-dependent reactions occur in the thylakoid membranes of the chloroplast. Here, chlorophyll absorbs photons and uses their energy to split water molecules, releasing oxygen as a byproduct. This stage also produces ATP and NADPH, two energy-carrying molecules.
+
+The Calvin cycle takes place in the stroma of the chloroplast. It does not directly require light. Instead, it uses the ATP and NADPH produced earlier to convert carbon dioxide into glucose through a series of enzymatic reactions. The enzyme RuBisCO plays a central role in fixing carbon dioxide, making it one of the most abundant proteins on Earth.
+
+Chlorophyll is the pigment most responsible for capturing light. It absorbs red and blue wavelengths most efficiently and reflects green, which is why most plants appear green. Other accessory pigments such as carotenoids broaden the range of light that can be used.
+
+Photosynthesis is crucial for life on Earth. It produces the oxygen we breathe and forms the foundation of nearly every food chain. Without photosynthesis, complex life as we know it would not exist. Human activities such as deforestation reduce the planet's photosynthetic capacity, contributing to rising carbon dioxide levels and climate change.
+
+Factors affecting the rate of photosynthesis include light intensity, carbon dioxide concentration, temperature, and water availability. Each of these can become a limiting factor under certain conditions. Understanding these dynamics is essential in agriculture, where optimizing growing conditions can dramatically increase crop yields.`;
+
+/* =========================================================
+   EVENT WIRING & INIT
+   ========================================================= */
+
+function init() {
+  restore();
+  applyTheme();
+
+  // Sidebar nav
+  $$('.nav-item').forEach(btn => {
+    btn.addEventListener('click', () => switchView(btn.dataset.view));
+  });
+
+  // Theme toggle
+  $('#themeToggle').addEventListener('click', toggleTheme);
+
+  // Hamburger
+  $('#hamburger').addEventListener('click', () => {
+    $('#sidebar').classList.toggle('open');
+  });
+
+  // Composer tabs
+  $$('.comp-tab').forEach(t => {
+    t.addEventListener('click', () => {
+      $$('.comp-tab').forEach(x => x.classList.toggle('active', x === t));
+      $$('.comp-pane').forEach(p => p.classList.toggle('active', p.dataset.pane === t.dataset.comp));
+    });
+  });
+
+  // Output tabs
+  $$('.out-tab').forEach(t => {
+    t.addEventListener('click', () => switchOutputTab(t.dataset.tab));
+  });
+
+  // Notes textarea
+  const ta = $('#notesInput');
+  ta.addEventListener('input', debounce(() => {
+    state.rawText = ta.value;
+    renderStats(ta.value);
+    persist();
+  }, 150));
+  // Initial stats
+  renderStats(ta.value);
+
+  // Generate button
+  $('#generateBtn').addEventListener('click', generate);
+
+  // Clear & sample
+  $('#clearBtn').addEventListener('click', () => {
+    ta.value = '';
+    state.rawText = '';
+    renderStats('');
+    persist();
+    toast('Cleared.', '');
+  });
+  $('#sampleBtn').addEventListener('click', () => {
+    ta.value = SAMPLE_TEXT;
+    state.rawText = SAMPLE_TEXT;
+    renderStats(SAMPLE_TEXT);
+    persist();
+    toast('Sample loaded. Press Generate.', 'good');
+  });
+
+  // PDF upload
+  $('#pdfInput').addEventListener('change', (e) => {
+    const f = e.target.files[0];
+    if (f) extractPDF(f);
+  });
+  const dz = $('#dropzone');
+  dz.addEventListener('click', () => $('#pdfInput').click());
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+  dz.addEventListener('drop', e => {
+    e.preventDefault();
+    dz.classList.remove('drag');
+    const f = e.dataTransfer.files[0];
+    if (f && f.type === 'application/pdf') extractPDF(f);
+    else toast('Please drop a PDF file.', 'bad');
+  });
+
+  // Flashcards
+  $('#flashCard').addEventListener('click', () => {
+    $('#flashCard').classList.toggle('flipped');
+  });
+  $('#flashNext').addEventListener('click', () => {
+    if (!state.flashcards.length) return;
+    state.flashIndex = (state.flashIndex + 1) % state.flashcards.length;
+    renderFlashcard();
+  });
+  $('#flashPrev').addEventListener('click', () => {
+    if (!state.flashcards.length) return;
+    state.flashIndex = (state.flashIndex - 1 + state.flashcards.length) % state.flashcards.length;
+    renderFlashcard();
+  });
+  $('#flashShuffle').addEventListener('click', () => {
+    if (!state.flashcards.length) return;
+    state.flashcards = shuffle(state.flashcards);
+    state.flashIndex = 0;
+    state.flashMarked = new Set();
+    renderFlashcard();
+    toast('Shuffled.', '');
+  });
+  $('#flashMark').addEventListener('click', () => {
+    if (!state.flashcards.length) return;
+    if (state.flashMarked.has(state.flashIndex)) state.flashMarked.delete(state.flashIndex);
+    else state.flashMarked.add(state.flashIndex);
+    renderFlashcard();
+  });
+
+  // Pomodoro
+  $('#pomoToggle').addEventListener('click', togglePomo);
+  $('#pomoReset').addEventListener('click', resetPomo);
+  $('#pomoSkip').addEventListener('click', skipPomo);
+  $$('.pomo-presets .chip-btn').forEach(b => {
+    b.addEventListener('click', () => setPomoPreset(b.dataset.pomo));
+  });
+  // Default preset highlight
+  $('.pomo-presets .chip-btn[data-pomo="25-5"]').classList.add('active');
+  renderPomo();
+
+  // Mind map interaction
+  setupMapInteraction();
+
+  // Library
+  $('#saveBtn').addEventListener('click', saveCurrent);
+  $('#exportMd').addEventListener('click', exportMarkdown);
+  $('#exportTxt').addEventListener('click', exportText);
+  $('#exportJson').addEventListener('click', exportJSON);
+
+  // Saved modal close
+  $$('#savedModal [data-close]').forEach(el => el.addEventListener('click', closeSavedModal));
+
+  // Palette
+  $('#searchBtn').addEventListener('click', openPalette);
+  $$('#palette [data-close-palette]').forEach(el => el.addEventListener('click', closePalette));
+  $('#paletteInput').addEventListener('input', e => renderPaletteResults(e.target.value));
+  $('#paletteInput').addEventListener('keydown', e => {
+    if (e.key === 'Escape') closePalette();
+    if (e.key === 'Enter') {
+      const first = $('#paletteResults .palette-item');
+      if (first) first.click();
+    }
+  });
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      e.preventDefault(); openPalette();
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault(); generate();
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+      e.preventDefault(); saveCurrent();
+    }
+    if (e.key === 'Escape') { closePalette(); closeSavedModal(); }
+    // Flashcard nav
+    if (!$('#flashWrap').hidden && state.flashcards.length) {
+      if (e.key === 'ArrowRight') $('#flashNext').click();
+      if (e.key === 'ArrowLeft') $('#flashPrev').click();
+      if (e.key === ' ' && document.activeElement.tagName !== 'TEXTAREA' && document.activeElement.tagName !== 'INPUT') {
+        e.preventDefault(); $('#flashCard').click();
+      }
+    }
+  });
+
+  // First-render
+  renderTopics([]);
+
+  // Greeting toast
+  setTimeout(() => {
+    if (!state.rawText) toast('Welcome. Try "Try a sample" to see Lumen work.', '');
+  }, 600);
+}
+
+// Global safety net — if ANY error escapes, dismiss loader and show it
+window.addEventListener('error', function(e) {
+  console.error('Uncaught error:', e.message, e.filename, e.lineno);
+  var loader = document.getElementById('loader');
+  if (loader) loader.hidden = true;
+  alert('Error: ' + e.message + ' (line ' + e.lineno + '). Check browser console for details.');
+});
+window.addEventListener('unhandledrejection', function(e) {
+  console.error('Unhandled promise:', e.reason);
+  var loader = document.getElementById('loader');
+  if (loader) loader.hidden = true;
+});
+
+document.addEventListener('DOMContentLoaded', init);
+
+</script>
+</body>
+</html>
